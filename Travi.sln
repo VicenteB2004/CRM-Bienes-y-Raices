@@ -1,4 +1,4 @@
-
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
@@ -10,6 +10,10 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Travi.Infrastructure", "src\Travi.Infrastructure\Travi.Infrastructure.csproj", "{8FFD1D0B-C374-4A7B-819C-91C46BC4E2AD}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Travi.API", "src\Travi.API\Travi.API.csproj", "{385D2DB3-1413-4AB4-AB09-ABFC24D516BB}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0315875D-4299-4347-AC33-D9E563AD62B6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Travi.API.Tests", "tests\Travi.API.Tests\Travi.API.Tests.csproj", "{A3D0A590-328E-446B-BB82-CAF572519FEE}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -36,5 +40,12 @@ Global
 		{385D2DB3-1413-4AB4-AB09-ABFC24D516BB}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{385D2DB3-1413-4AB4-AB09-ABFC24D516BB}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{385D2DB3-1413-4AB4-AB09-ABFC24D516BB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A3D0A590-328E-446B-BB82-CAF572519FEE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A3D0A590-328E-446B-BB82-CAF572519FEE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A3D0A590-328E-446B-BB82-CAF572519FEE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A3D0A590-328E-446B-BB82-CAF572519FEE}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{A3D0A590-328E-446B-BB82-CAF572519FEE} = {0315875D-4299-4347-AC33-D9E563AD62B6}
 	EndGlobalSection
 EndGlobal
