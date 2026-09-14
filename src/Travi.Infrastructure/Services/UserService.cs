@@ -3,18 +3,22 @@ using Travi.Application.Interfaces;
 using Travi.Infrastructure.Data;
 using Travi.Application.DTOs.Users;
 using Travi.Domain.Entities;
+using Travi.Infrastructure.Security;
 
 namespace Travi.Infrastructure.Services;
 
 public class UserService : IUserService
 {
     private readonly TraviDbContext _context;
+    private readonly PasswordService _passwordService;
 
-    public UserService(TraviDbContext context)
+    public UserService(TraviDbContext context,
+        PasswordService passwordService)
     {
         _context = context;
-    }
+        _passwordService = passwordService;
 
+    }
     public async Task<List<string>> GetUsersAsync()
     {
         return await _context.Users
@@ -28,13 +32,13 @@ public class UserService : IUserService
             Id = Guid.NewGuid(),
             FirstName = request.FirstName,
             LastName = request.LastName,
-            Email = request.Email
+            Email = request.Email,
         };
-
+        user.PasswordHash = _passwordService.HashPassword(
+            null!,
+            request.Password);
         _context.Users.Add(user);
-
         await _context.SaveChangesAsync();
-
         return user.Id;
     }
 }

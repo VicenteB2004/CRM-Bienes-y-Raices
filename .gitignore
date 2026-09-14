@@ -31,3 +31,8 @@ appsettings.Local.json
 .env
 .env.*
 !.env.example
+# Internal development documentation
+AGENTS.md
+docs/project-context.md
+docs/architecture.md
+docs/specs/

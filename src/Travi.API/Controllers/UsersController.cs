@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Travi.Application.Interfaces;
 using Travi.Application.DTOs.Users;
@@ -16,6 +17,7 @@ public class UsersController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize]
     public async Task<IActionResult> GetUsers()
     {
         var users = await _userService.GetUsersAsync();
