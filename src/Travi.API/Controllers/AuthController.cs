@@ -1,6 +1,8 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Travi.Application.DTOs.Auth;
 using Travi.Application.Interfaces;
+using Travi.Domain.Enums;
 
 namespace Travi.API.Controllers;
 
@@ -26,5 +28,12 @@ public class AuthController : ControllerBase
         }
 
         return Ok(response);
+    }
+
+    [HttpGet("role-check")]
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    public IActionResult RoleCheck()
+    {
+        return Ok(new { message = "Acceso concedido." });
     }
 }

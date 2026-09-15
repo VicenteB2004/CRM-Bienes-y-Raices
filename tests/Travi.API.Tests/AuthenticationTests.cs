@@ -4,7 +4,9 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Travi.Application.DTOs.Auth;
+using Travi.Application.DTOs.Users;
 using Travi.Domain.Entities;
+using Travi.Domain.Enums;
 using Travi.Infrastructure.Data;
 using Travi.Infrastructure.Security;
 
@@ -158,7 +160,117 @@ public class AuthenticationTests : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    private async Task<User> SeedUserAsync(string email, string password, bool isActive = true)
+    [Fact]
+    public async Task CreateUser_WithRole_PersistsRole()
+    {
+        var request = new CreateUserRequest
+        {
+            FirstName = "Rol",
+            LastName = "Persistido",
+            Email = "rol.persistido@example.com",
+            Password = "Password123!",
+            Role = UserRole.Subadmin,
+        };
+
+        var response = await _factory.CreateClient().PostAsJsonAsync("/api/users", request);
+
+        response.EnsureSuccessStatusCode();
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        var user = await context.Users.SingleAsync(u => u.Email == request.Email);
+
+        Assert.Equal(UserRole.Subadmin, user.Role);
+    }
+
+    [Fact]
+    public async Task Login_ReturnsJwtWithRoleClaim()
+    {
+        await SeedUserAsync("jwt.rol@example.com", "Password123!", role: UserRole.Subadmin);
+
+        var response = await _factory.CreateClient().PostAsJsonAsync(
+            "/api/auth/login",
+            new LoginRequest
+            {
+                Email = "jwt.rol@example.com",
+                Password = "Password123!",
+            });
+
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.NotNull(result);
+
+        var handler = new JwtSecurityTokenHandler();
+        var token = handler.ReadJwtToken(result!.Token);
+        Assert.Contains(token.Claims, c => c.Type == "role" && c.Value == "Subadmin");
+    }
+
+    [Fact]
+    public async Task RoleCheck_WithAdminRole_ReturnsOk()
+    {
+        await SeedUserAsync("admin.rolcheck@example.com", "Password123!", role: UserRole.Admin);
+        var token = await LoginAndGetTokenAsync("admin.rolcheck@example.com", "Password123!");
+
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var response = await client.GetAsync("/api/auth/role-check");
+
+        response.EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task RoleCheck_WithNonAdminRole_ReturnsForbidden()
+    {
+        await SeedUserAsync("advisor.rolcheck@example.com", "Password123!", role: UserRole.Advisor);
+        var token = await LoginAndGetTokenAsync("advisor.rolcheck@example.com", "Password123!");
+
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var response = await client.GetAsync("/api/auth/role-check");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RoleCheck_WithoutToken_ReturnsUnauthorized()
+    {
+        var response = await _factory.CreateClient().GetAsync("/api/auth/role-check");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RoleCheck_WithInvalidToken_ReturnsUnauthorized()
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "token-invalido");
+
+        var response = await client.GetAsync("/api/auth/role-check");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    private async Task<string> LoginAndGetTokenAsync(string email, string password)
+    {
+        var response = await _factory.CreateClient().PostAsJsonAsync(
+            "/api/auth/login",
+            new LoginRequest
+            {
+                Email = email,
+                Password = password,
+            });
+
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        return result!.Token;
+    }
+
+    private async Task<User> SeedUserAsync(string email, string password, bool isActive = true, UserRole role = UserRole.Admin)
     {
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
@@ -171,6 +283,7 @@ public class AuthenticationTests : IDisposable
             LastName = "Prueba",
             Email = email,
             IsActive = isActive,
+            Role = role,
         };
         user.PasswordHash = passwordService.HashPassword(user, password);
 

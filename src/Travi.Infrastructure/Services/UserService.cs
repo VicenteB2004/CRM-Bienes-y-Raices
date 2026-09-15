@@ -33,6 +33,7 @@ public class UserService : IUserService
             FirstName = request.FirstName,
             LastName = request.LastName,
             Email = request.Email,
+            Role = request.Role!.Value,
         };
         user.PasswordHash = _passwordService.HashPassword(
             null!,
