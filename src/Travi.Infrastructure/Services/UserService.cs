@@ -1,8 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using Travi.Application.Interfaces;
-using Travi.Infrastructure.Data;
+using Travi.Application.DTOs.Auth;
 using Travi.Application.DTOs.Users;
+using Travi.Application.Interfaces;
 using Travi.Domain.Entities;
+using Travi.Infrastructure.Data;
 using Travi.Infrastructure.Security;
 
 namespace Travi.Infrastructure.Services;
@@ -41,5 +42,21 @@ public class UserService : IUserService
         _context.Users.Add(user);
         await _context.SaveChangesAsync();
         return user.Id;
+    }
+
+
+    public async Task<CurrentUserResponse?> GetByIdAsync(Guid userId)
+    {
+        return await _context.Users
+            .Where(user => user.Id == userId)
+            .Select(user => new CurrentUserResponse
+            {
+                Id = user.Id,
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+                Email = user.Email,
+                Role = user.Role.ToString()
+            })
+            .FirstOrDefaultAsync();
     }
 }

@@ -255,6 +255,96 @@ public class AuthenticationTests : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Me_WithoutToken_ReturnsUnauthorized()
+    {
+        var response = await _factory.CreateClient()
+            .GetAsync("/api/auth/me");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Me_WithInvalidToken_ReturnsUnauthorized()
+    {
+        var client = _factory.CreateClient();
+
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue(
+                "Bearer",
+                "token-invalido");
+
+        var response = await client.GetAsync("/api/auth/me");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Me_WithValidToken_ReturnsUserData()
+    {
+        var user = await SeedUserAsync(
+            "me.usuario@example.com",
+            "Password123!",
+            role: UserRole.Admin);
+
+        var token = await LoginAndGetTokenAsync(
+            "me.usuario@example.com",
+            "Password123!");
+
+        var client = _factory.CreateClient();
+
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue(
+                "Bearer",
+                token);
+
+        var response = await client.GetAsync("/api/auth/me");
+
+        response.EnsureSuccessStatusCode();
+
+        var result =
+            await response.Content.ReadFromJsonAsync<CurrentUserResponse>();
+
+        Assert.NotNull(result);
+        Assert.Equal(user.Id, result!.Id);
+        Assert.Equal(user.FirstName, result.FirstName);
+        Assert.Equal(user.LastName, result.LastName);
+        Assert.Equal(user.Email, result.Email);
+        Assert.Equal(user.Role.ToString(), result.Role);
+    }
+
+    [Fact]
+    public async Task Me_WithValidToken_WhenUserDoesNotExist_ReturnsNotFound()
+    {
+        var user = await SeedUserAsync(
+            "me.usuario.noexiste@example.com",
+            "Password123!",
+            role: UserRole.Admin);
+
+        var token = await LoginAndGetTokenAsync(
+            "me.usuario.noexiste@example.com",
+            "Password123!");
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+
+            context.Users.Remove(user);
+            await context.SaveChangesAsync();
+        }
+
+        var client = _factory.CreateClient();
+
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue(
+                "Bearer",
+                token);
+
+        var response = await client.GetAsync("/api/auth/me");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     private async Task<string> LoginAndGetTokenAsync(string email, string password)
     {
         var response = await _factory.CreateClient().PostAsJsonAsync(
