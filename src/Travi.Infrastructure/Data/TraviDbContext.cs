@@ -11,4 +11,5 @@ public class TraviDbContext : DbContext
         
     }
     public DbSet<User> Users => Set<User>();
+    public DbSet<Client> Clients => Set<Client>();
 }

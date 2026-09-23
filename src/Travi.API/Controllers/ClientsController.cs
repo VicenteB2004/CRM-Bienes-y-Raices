@@ -1,0 +1,38 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Travi.Application.DTOs.Clients;
+using Travi.Application.Interfaces;
+
+namespace Travi.API.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+public class ClientsController : ControllerBase
+{
+    private readonly IClientService _clientService;
+
+    public ClientsController(IClientService clientService)
+    {
+        _clientService = clientService;
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] CreateClientRequest request)
+    {
+        var userIdClaim =
+            User.FindFirstValue(JwtRegisteredClaimNames.Sub)
+            ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!Guid.TryParse(userIdClaim, out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var client = await _clientService.CreateClientAsync(userId, request);
+
+        return Created($"/api/clients/{client.Id}", client);
+    }
+}
