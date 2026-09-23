@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// Pantalla inicial de Travi CRM Mobile.
+/// Home provisional de Travi CRM Mobile.
 ///
-/// Demuestra que la aplicación base funciona correctamente:
-/// Flutter inicia, GoRouter navega, la estructura app/ opera.
-/// No representa todavía la pantalla final del CRM.
+/// Se muestra después del login. Contiene únicamente información
+/// mínima de bienvenida hasta que existan los Issues de las
+/// funcionalidades reales del CRM.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -19,9 +19,9 @@ class HomeScreen extends StatelessWidget {
           children: [
             Icon(Icons.home, size: 48, color: theme.colorScheme.primary),
             const SizedBox(height: 16),
-            Text('Travi CRM', style: theme.textTheme.headlineSmall),
+            Text('Bienvenido a Travi', style: theme.textTheme.headlineSmall),
             const SizedBox(height: 8),
-            const Text('La aplicación base está funcionando.'),
+            const Text('Tu sesión se inició correctamente.'),
           ],
         ),
       ),
