@@ -56,4 +56,17 @@ public class ClientsController : ControllerBase
 
         return Ok(client);
     }
+
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateClientRequest request)
+    {
+        var client = await _clientService.UpdateClientAsync(id, request);
+
+        if (client is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(client);
+    }
 }

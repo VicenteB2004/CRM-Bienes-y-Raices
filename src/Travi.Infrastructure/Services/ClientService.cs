@@ -126,6 +126,38 @@ public class ClientService : IClientService
         return client is null ? null : MapToResponse(client);
     }
 
+    public async Task<ClientResponse?> UpdateClientAsync(Guid id, UpdateClientRequest request)
+    {
+        var client = await _context.Clients
+            .FirstOrDefaultAsync(c => c.Id == id);
+
+        if (client is null)
+        {
+            return null;
+        }
+
+        client.FirstName = request.FirstName;
+        client.LastName = request.LastName;
+        client.IdentityDocument = request.IdentityDocument;
+        client.BirthDate = request.BirthDate;
+        client.Phone = request.Phone;
+        client.LandlinePhone = request.LandlinePhone;
+        client.Email = request.Email;
+        client.AllowEmail = request.AllowEmail ?? client.AllowEmail;
+        client.ClientType = request.ClientType;
+        client.Funnel = request.Funnel ?? client.Funnel;
+        client.Status = request.Status ?? client.Status;
+        client.SourcingChannel = request.SourcingChannel ?? client.SourcingChannel;
+        client.ReferredBy = request.ReferredBy;
+        client.City = request.City;
+        client.Address = request.Address;
+        client.Observations = request.Observations;
+
+        await _context.SaveChangesAsync();
+
+        return MapToResponse(client);
+    }
+
     private static ClientResponse MapToResponse(Client client)
     {
         return new ClientResponse
