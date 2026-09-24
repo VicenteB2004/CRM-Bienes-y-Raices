@@ -158,6 +158,31 @@ public class ClientService : IClientService
         return MapToResponse(client);
     }
 
+    public async Task<AssignManagerResult> AssignManagerAsync(Guid clientId, Guid managerUserId)
+    {
+        var client = await _context.Clients
+            .FirstOrDefaultAsync(c => c.Id == clientId);
+
+        if (client is null)
+        {
+            return new AssignManagerResult { ClientNotFound = true };
+        }
+
+        var advisorExists = await _context.Users
+            .AnyAsync(u => u.Id == managerUserId);
+
+        if (!advisorExists)
+        {
+            return new AssignManagerResult { AdvisorNotFound = true };
+        }
+
+        client.ManagerUserId = managerUserId;
+
+        await _context.SaveChangesAsync();
+
+        return new AssignManagerResult { Client = MapToResponse(client) };
+    }
+
     private static ClientResponse MapToResponse(Client client)
     {
         return new ClientResponse

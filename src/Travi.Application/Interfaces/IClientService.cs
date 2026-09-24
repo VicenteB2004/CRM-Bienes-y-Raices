@@ -12,4 +12,6 @@ public interface IClientService
     Task<ClientResponse?> GetClientByIdAsync(Guid id);
 
     Task<ClientResponse?> UpdateClientAsync(Guid id, UpdateClientRequest request);
+
+    Task<AssignManagerResult> AssignManagerAsync(Guid clientId, Guid managerUserId);
 }
