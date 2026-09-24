@@ -43,4 +43,17 @@ public class ClientsController : ControllerBase
 
         return Ok(result);
     }
+
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetClient(Guid id)
+    {
+        var client = await _clientService.GetClientByIdAsync(id);
+
+        if (client is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(client);
+    }
 }

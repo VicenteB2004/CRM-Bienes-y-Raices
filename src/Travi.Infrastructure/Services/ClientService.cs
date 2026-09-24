@@ -117,6 +117,15 @@ public class ClientService : IClientService
         };
     }
 
+    public async Task<ClientResponse?> GetClientByIdAsync(Guid id)
+    {
+        var client = await _context.Clients
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == id);
+
+        return client is null ? null : MapToResponse(client);
+    }
+
     private static ClientResponse MapToResponse(Client client)
     {
         return new ClientResponse
