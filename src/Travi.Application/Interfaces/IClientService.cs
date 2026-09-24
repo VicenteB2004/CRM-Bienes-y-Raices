@@ -10,4 +10,6 @@ public interface IClientService
     Task<PagedResult<ClientListItemResponse>> GetClientsAsync(ClientQuery query);
 
     Task<ClientResponse?> GetClientByIdAsync(Guid id);
+
+    Task<ClientResponse?> UpdateClientAsync(Guid id, UpdateClientRequest request);
 }
