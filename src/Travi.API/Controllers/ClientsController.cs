@@ -69,4 +69,22 @@ public class ClientsController : ControllerBase
 
         return Ok(client);
     }
+
+    [HttpPut("{id}/manager")]
+    public async Task<IActionResult> AssignManager(Guid id, [FromBody] AssignManagerRequest request)
+    {
+        var result = await _clientService.AssignManagerAsync(id, request.ManagerUserId!.Value);
+
+        if (result.ClientNotFound)
+        {
+            return NotFound();
+        }
+
+        if (result.AdvisorNotFound)
+        {
+            return BadRequest();
+        }
+
+        return Ok(result.Client);
+    }
 }
