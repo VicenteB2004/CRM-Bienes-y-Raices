@@ -1,3 +1,4 @@
+using Travi.Application.DTOs;
 using Travi.Application.DTOs.Clients;
 
 namespace Travi.Application.Interfaces;
@@ -5,4 +6,6 @@ namespace Travi.Application.Interfaces;
 public interface IClientService
 {
     Task<ClientResponse> CreateClientAsync(Guid createdByUserId, CreateClientRequest request);
+
+    Task<PagedResult<ClientListItemResponse>> GetClientsAsync(ClientQuery query);
 }

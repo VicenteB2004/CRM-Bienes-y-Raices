@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Travi.Application.DTOs;
 using Travi.Application.DTOs.Clients;
 using Travi.Application.Interfaces;
 using Travi.Domain.Entities;
@@ -45,6 +47,74 @@ public class ClientService : IClientService
         await _context.SaveChangesAsync();
 
         return MapToResponse(client);
+    }
+
+    public async Task<PagedResult<ClientListItemResponse>> GetClientsAsync(ClientQuery query)
+    {
+        var clients = _context.Clients.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var search = query.Search.Trim();
+            clients = clients.Where(c =>
+                c.FirstName.ToLower().Contains(search.ToLower()) ||
+                c.LastName.ToLower().Contains(search.ToLower()) ||
+                (c.Phone != null && c.Phone.ToLower().Contains(search.ToLower())) ||
+                (c.LandlinePhone != null && c.LandlinePhone.ToLower().Contains(search.ToLower())) ||
+                (c.Email != null && c.Email.ToLower().Contains(search.ToLower())));
+        }
+
+        if (query.Status.HasValue)
+        {
+            clients = clients.Where(c => c.Status == query.Status.Value);
+        }
+
+        if (query.ClientType.HasValue)
+        {
+            clients = clients.Where(c => c.ClientType == query.ClientType.Value);
+        }
+
+        if (query.Funnel.HasValue)
+        {
+            clients = clients.Where(c => c.Funnel == query.Funnel.Value);
+        }
+
+        var totalItems = await clients.CountAsync();
+
+        var items = await clients
+            .OrderBy(c => c.LastName)
+            .ThenBy(c => c.FirstName)
+            .ThenBy(c => c.Id)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
+            .Select(c => new ClientListItemResponse
+            {
+                Id = c.Id,
+                FirstName = c.FirstName,
+                LastName = c.LastName,
+                ClientType = c.ClientType,
+                Status = c.Status,
+                Funnel = c.Funnel,
+                Phone = c.Phone,
+                LandlinePhone = c.LandlinePhone,
+                Email = c.Email,
+                AllowEmail = c.AllowEmail,
+                Address = c.Address,
+                ManagerUserId = c.ManagerUserId,
+                CreatedAt = c.CreatedAt,
+            })
+            .ToListAsync();
+
+        var totalPages = (int)Math.Ceiling(totalItems / (double)query.PageSize);
+
+        return new PagedResult<ClientListItemResponse>
+        {
+            Items = items,
+            Page = query.Page,
+            PageSize = query.PageSize,
+            TotalItems = totalItems,
+            TotalPages = totalPages,
+        };
     }
 
     private static ClientResponse MapToResponse(Client client)
