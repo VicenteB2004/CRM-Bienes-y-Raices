@@ -8,4 +8,6 @@ public interface IClientService
     Task<ClientResponse> CreateClientAsync(Guid createdByUserId, CreateClientRequest request);
 
     Task<PagedResult<ClientListItemResponse>> GetClientsAsync(ClientQuery query);
+
+    Task<ClientResponse?> GetClientByIdAsync(Guid id);
 }
