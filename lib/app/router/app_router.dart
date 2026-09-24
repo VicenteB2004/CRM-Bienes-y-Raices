@@ -1,8 +1,10 @@
 import 'package:go_router/go_router.dart';
 
+import '../../core/widgets/feature_placeholder.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../shell/app_shell.dart';
 
 /// Configuración inicial de navegación de Travi CRM Mobile.
 ///
@@ -15,15 +17,83 @@ abstract final class AppRouter {
   /// Inicio de sesión.
   static const String login = '/login';
 
-  /// Home provisional posterior al login.
-  static const String home = '/home';
+  /// Ruta raíz de la sección inicial del shell principal (Home).
+  static String get home => AppShellDestination.home.path;
 
   static final GoRouter router = GoRouter(
     initialLocation: splash,
     routes: [
       GoRoute(path: splash, builder: (context, state) => const SplashScreen()),
       GoRoute(path: login, builder: (context, state) => const LoginScreen()),
-      GoRoute(path: home, builder: (context, state) => const HomeScreen()),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            MainShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppShellDestination.home.path,
+                builder: (context, state) => const HomeScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppShellDestination.agenda.path,
+                builder: (context, state) => FeaturePlaceholder(
+                  title: AppShellDestination.agenda.label,
+                  icon: AppShellDestination.agenda.icon,
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppShellDestination.properties.path,
+                builder: (context, state) => FeaturePlaceholder(
+                  title: AppShellDestination.properties.label,
+                  icon: AppShellDestination.properties.icon,
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppShellDestination.clients.path,
+                builder: (context, state) => FeaturePlaceholder(
+                  title: AppShellDestination.clients.label,
+                  icon: AppShellDestination.clients.icon,
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppShellDestination.notifications.path,
+                builder: (context, state) => FeaturePlaceholder(
+                  title: AppShellDestination.notifications.label,
+                  icon: AppShellDestination.notifications.icon,
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppShellDestination.menu.path,
+                builder: (context, state) => FeaturePlaceholder(
+                  title: AppShellDestination.menu.label,
+                  icon: AppShellDestination.menu.icon,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     ],
   );
 }
