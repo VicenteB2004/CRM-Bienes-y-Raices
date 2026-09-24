@@ -35,4 +35,12 @@ public class ClientsController : ControllerBase
 
         return Created($"/api/clients/{client.Id}", client);
     }
+
+    [HttpGet]
+    public async Task<IActionResult> GetClients([FromQuery] ClientQuery query)
+    {
+        var result = await _clientService.GetClientsAsync(query);
+
+        return Ok(result);
+    }
 }
