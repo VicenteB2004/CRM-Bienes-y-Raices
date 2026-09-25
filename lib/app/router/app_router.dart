@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/widgets/feature_placeholder.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
+import '../../features/clients/presentation/screens/client_detail_screen.dart';
+import '../../features/clients/presentation/screens/clients_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../shell/app_shell.dart';
 
@@ -63,10 +65,15 @@ abstract final class AppRouter {
             routes: [
               GoRoute(
                 path: AppShellDestination.clients.path,
-                builder: (context, state) => FeaturePlaceholder(
-                  title: AppShellDestination.clients.label,
-                  icon: AppShellDestination.clients.icon,
-                ),
+                builder: (context, state) => const ClientsScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (context, state) => ClientDetailScreen(
+                      clientId: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

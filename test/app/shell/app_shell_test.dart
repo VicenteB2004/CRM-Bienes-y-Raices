@@ -122,7 +122,13 @@ void main() {
 
       expect(find.byType(FeaturePlaceholder), findsNothing);
 
-      for (final destination in AppShellDestination.all.skip(1)) {
+      final notImplemented = AppShellDestination.all.where(
+        (destination) =>
+            destination != AppShellDestination.clients &&
+            destination != AppShellDestination.home,
+      );
+
+      for (final destination in notImplemented) {
         await tester.tap(barLabel(tester, destination.label));
         await tester.pumpAndSettle();
 
