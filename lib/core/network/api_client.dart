@@ -4,47 +4,65 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../storage/token_storage.dart';
 import 'api_config.dart';
 import 'api_exception.dart';
 
 /// Cliente HTTP reutilizable contra la API de Travi.
 ///
-/// Centraliza la URL base y el manejo básico de respuestas.
-/// Devuelve el cuerpo JSON decodificado y convierte los fallos en
-/// [ApiException] para distinguir errores HTTP, de conexión y de respuesta.
+/// Centraliza la URL base, el encabezado de autenticación y el manejo
+/// básico de respuestas. Devuelve el cuerpo JSON decodificado y convierte
+/// los fallos en [ApiException] para distinguir errores HTTP, de conexión
+/// y de respuesta válida.
 class ApiClient {
   ApiClient({
     required ApiConfig config,
     http.Client? client,
     this.timeout = const Duration(seconds: 15),
-  }) : _config = config,
-       _client = client ?? http.Client();
+    Future<String?> Function()? tokenProvider,
+  })  : _config = config,
+        _client = client ?? http.Client(),
+        _tokenProvider = tokenProvider;
 
   final ApiConfig _config;
   final http.Client _client;
   final Duration timeout;
 
-  static const Map<String, String> _jsonHeaders = {
-    'Accept': 'application/json',
-    'Content-Type': 'application/json',
-  };
+  /// Provee el JWT de la sesión. Cuando retorna un token no vacío,
+  /// se incluye `Authorization: Bearer <token>` en las solicitudes.
+  final Future<String?> Function()? _tokenProvider;
+
+  static const String _jsonContentType = 'application/json';
 
   Uri _uri(String path) => _config.baseUri.resolve(path);
 
-  Future<dynamic> get(String path) {
-    return _send(
-      () => _client.get(_uri(path), headers: {'Accept': 'application/json'}),
-    );
+  Future<Map<String, String>> _headers({bool json = false}) async {
+    final token = await _tokenProvider?.call();
+    return {
+      'Accept': _jsonContentType,
+      if (json) 'Content-Type': _jsonContentType,
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+  }
+
+  Future<dynamic> get(String path, {Map<String, String>? query}) {
+    var uri = _uri(path);
+    if (query != null && query.isNotEmpty) {
+      uri = uri.replace(queryParameters: {...uri.queryParameters, ...query});
+    }
+    return _send(() async {
+      return _client.get(uri, headers: await _headers());
+    });
   }
 
   Future<dynamic> post(String path, {Object? body}) {
-    return _send(
-      () => _client.post(
+    return _send(() async {
+      return _client.post(
         _uri(path),
-        headers: _jsonHeaders,
+        headers: await _headers(json: true),
         body: body == null ? null : jsonEncode(body),
-      ),
-    );
+      );
+    });
   }
 
   Future<dynamic> _send(Future<http.Response> Function() send) async {
@@ -105,6 +123,12 @@ class ApiClient {
 }
 
 /// Provee el [ApiClient] de la aplicación.
+///
+/// Adjunta el JWT almacenado en [TokenStorage] a cada solicitud,
+/// manteniendo la autenticación centralizada en la capa de red.
 final apiClientProvider = Provider<ApiClient>((ref) {
-  return ApiClient(config: ApiConfig(baseUri: defaultApiBaseUri()));
+  return ApiClient(
+    config: ApiConfig(baseUri: defaultApiBaseUri()),
+    tokenProvider: () => ref.read(tokenStorageProvider).readToken(),
+  );
 });
