@@ -25,7 +25,7 @@ public class ClientService : IClientService
             FirstName = request.FirstName,
             LastName = request.LastName,
             IdentityDocument = request.IdentityDocument,
-            BirthDate = request.BirthDate,
+            BirthDate = ToUtc(request.BirthDate),
             Phone = request.Phone,
             LandlinePhone = request.LandlinePhone,
             Email = request.Email,
@@ -139,7 +139,7 @@ public class ClientService : IClientService
         client.FirstName = request.FirstName;
         client.LastName = request.LastName;
         client.IdentityDocument = request.IdentityDocument;
-        client.BirthDate = request.BirthDate;
+        client.BirthDate = ToUtc(request.BirthDate);
         client.Phone = request.Phone;
         client.LandlinePhone = request.LandlinePhone;
         client.Email = request.Email;
@@ -181,6 +181,21 @@ public class ClientService : IClientService
         await _context.SaveChangesAsync();
 
         return new AssignManagerResult { Client = MapToResponse(client) };
+    }
+
+    private static DateTime? ToUtc(DateTime? value)
+    {
+        if (value is null)
+        {
+            return null;
+        }
+
+        return value.Value.Kind switch
+        {
+            DateTimeKind.Utc => value.Value,
+            DateTimeKind.Local => value.Value.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(value.Value, DateTimeKind.Utc),
+        };
     }
 
     private static ClientResponse MapToResponse(Client client)
