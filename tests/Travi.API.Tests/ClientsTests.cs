@@ -175,6 +175,33 @@ public class ClientsTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateClient_WithUnspecifiedKindBirthDate_PersistsUtc()
+    {
+        var user = await SeedUserAsync("cliente.birthdate@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("cliente.birthdate@example.com", "Password123!");
+
+        var birthDate = DateTime.SpecifyKind(new DateTime(1990, 5, 20, 12, 30, 0), DateTimeKind.Unspecified);
+
+        var request = new CreateClientRequest
+        {
+            FirstName = "Nacida",
+            LastName = "Fecha",
+            BirthDate = birthDate,
+        };
+
+        var response = await PostClientAsync(request, token);
+        response.EnsureSuccessStatusCode();
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        var client = await context.Clients.SingleAsync(c => c.FirstName == "Nacida");
+
+        Assert.NotNull(client.BirthDate);
+        Assert.Equal(DateTimeKind.Utc, client.BirthDate!.Value.Kind);
+        Assert.Equal(birthDate, client.BirthDate.Value);
+    }
+
+    [Fact]
     public async Task CreateClient_ResponseDoesNotExposeSensitiveData()
     {
         var user = await SeedUserAsync("cliente.sensible@example.com", "Password123!");
