@@ -12,4 +12,14 @@ public class TraviDbContext : DbContext
     }
     public DbSet<User> Users => Set<User>();
     public DbSet<Client> Clients => Set<Client>();
+    public DbSet<Property> Properties => Set<Property>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Property>()
+            .HasIndex(p => p.Code)
+            .IsUnique();
+    }
 }
