@@ -5,7 +5,9 @@ import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/clients/presentation/screens/client_detail_screen.dart';
 import '../../features/clients/presentation/screens/clients_screen.dart';
+import '../../features/clients/presentation/screens/create_client_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/properties/presentation/screens/properties_screen.dart';
 import '../shell/app_shell.dart';
 
 /// Configuración inicial de navegación de Travi CRM Mobile.
@@ -54,10 +56,7 @@ abstract final class AppRouter {
             routes: [
               GoRoute(
                 path: AppShellDestination.properties.path,
-                builder: (context, state) => FeaturePlaceholder(
-                  title: AppShellDestination.properties.label,
-                  icon: AppShellDestination.properties.icon,
-                ),
+                builder: (context, state) => const PropertiesScreen(),
               ),
             ],
           ),
@@ -67,6 +66,10 @@ abstract final class AppRouter {
                 path: AppShellDestination.clients.path,
                 builder: (context, state) => const ClientsScreen(),
                 routes: [
+                  GoRoute(
+                    path: 'new',
+                    builder: (context, state) => const ClientCreateScreen(),
+                  ),
                   GoRoute(
                     path: ':id',
                     builder: (context, state) => ClientDetailScreen(

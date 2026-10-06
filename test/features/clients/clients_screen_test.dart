@@ -14,6 +14,7 @@ import 'package:travi_crm_mobile/core/network/api_config.dart';
 import 'package:travi_crm_mobile/core/storage/token_storage.dart';
 import 'package:travi_crm_mobile/features/clients/presentation/screens/client_detail_screen.dart';
 import 'package:travi_crm_mobile/features/clients/presentation/screens/clients_screen.dart';
+import 'package:travi_crm_mobile/features/clients/presentation/screens/create_client_screen.dart';
 import 'package:travi_crm_mobile/features/clients/presentation/widgets/client_card.dart';
 
 import '../auth/helpers/fake_token_storage.dart';
@@ -331,18 +332,17 @@ void main() {
     expect(find.text('Ana Torres'), findsOneWidget);
   });
 
-  testWidgets('el botón de nuevo cliente avisa que estará disponible', (
+  testWidgets('el botón de nuevo cliente abre la pantalla de creación', (
     tester,
   ) async {
     await pumpClients(tester, listClient());
 
     await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(
-      find.text('La creación de clientes estará disponible próximamente.'),
-      findsOneWidget,
-    );
+    expect(find.byType(ClientCreateScreen), findsOneWidget);
+    expect(find.text('Nuevo Cliente'), findsOneWidget);
+    expect(find.text('Registro ágil de contacto'), findsOneWidget);
   });
 
   testWidgets('la vista Conjunto muestra su placeholder y oculta la búsqueda', (

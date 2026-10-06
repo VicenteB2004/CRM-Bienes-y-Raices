@@ -31,43 +31,43 @@ class AppShellDestination {
   static const AppShellDestination home = AppShellDestination(
     path: '/app/home',
     label: 'Home',
-    icon: Icons.home_outlined,
-    activeIcon: Icons.home,
+    icon: Icons.space_dashboard_outlined,
+    activeIcon: Icons.space_dashboard,
   );
 
   static const AppShellDestination agenda = AppShellDestination(
     path: '/app/agenda',
     label: 'Agenda',
-    icon: Icons.calendar_month_outlined,
-    activeIcon: Icons.calendar_month,
+    icon: Icons.event_note_outlined,
+    activeIcon: Icons.event_note,
   );
 
   static const AppShellDestination properties = AppShellDestination(
     path: '/app/properties',
     label: 'Inmuebles',
-    icon: Icons.apartment_outlined,
-    activeIcon: Icons.apartment,
+    icon: Icons.villa_outlined,
+    activeIcon: Icons.villa,
   );
 
   static const AppShellDestination clients = AppShellDestination(
     path: '/app/clients',
     label: 'Clientes',
-    icon: Icons.group_outlined,
-    activeIcon: Icons.group,
+    icon: Icons.people_alt_outlined,
+    activeIcon: Icons.people_alt,
   );
 
   static const AppShellDestination notifications = AppShellDestination(
     path: '/app/notifications',
     label: 'Notificaciones',
-    icon: Icons.notifications_outlined,
-    activeIcon: Icons.notifications,
+    icon: Icons.notifications_active_outlined,
+    activeIcon: Icons.notifications_active,
   );
 
   static const AppShellDestination menu = AppShellDestination(
     path: '/app/menu',
     label: 'Menú',
-    icon: Icons.menu_outlined,
-    activeIcon: Icons.menu,
+    icon: Icons.widgets_outlined,
+    activeIcon: Icons.widgets,
   );
 
   /// Orden visual de las seis secciones en la barra.

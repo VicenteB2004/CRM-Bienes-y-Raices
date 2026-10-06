@@ -64,7 +64,7 @@ class ClientCard extends StatelessWidget {
                           if (client.clientType != null)
                             _TypeTag(label: client.clientType!),
                           Text(
-                            'Registrado: ${formatShortDate(client.createdAt)}',
+                            'Registrado: ${formatDateTimeLocal(client.createdAt)}',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: AppColors.textSecondary,
                             ),

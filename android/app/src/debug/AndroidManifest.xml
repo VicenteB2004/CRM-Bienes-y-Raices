@@ -4,4 +4,9 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Android 9+ bloquea el trafico HTTPcleartext por defecto. El servidor de
+         desarrollo de Travi se expone por HTTP, por lo que se habilita unicamente
+         en builds debug; release sigue exigiendo HTTPS. -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import 'models/client.dart';
+import 'models/create_client_request.dart';
 
 /// Acceso a los clientes de Travi a través de la API.
 class ClientsRepository {
@@ -50,6 +51,15 @@ class ClientsRepository {
     } on FormatException {
       throw ApiException.invalidResponse('La respuesta del cliente no fue válida.');
     }
+  }
+
+  /// Crea un cliente mediante `POST /api/clients`.
+  ///
+  /// Los campos `Id`, `ManagerUserId`, `CreatedByUserId` y `CreatedAt` los
+  /// establece el backend a partir del usuario autenticado; el [request]
+  /// solo transporta los datos del formulario.
+  Future<void> createClient(CreateClientRequest request) async {
+    await _apiClient.post(_clientsPath, body: request.toJson());
   }
 
   ClientListPage _parsePage(dynamic response) {

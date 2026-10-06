@@ -13,12 +13,29 @@ abstract final class ClientContactActions {
     return trimmed.isEmpty ? null : Uri(scheme: 'tel', path: trimmed);
   }
 
-  /// URI de WhatsApp (`https://wa.me/<digitos>`).
-  /// `null` cuando no hay teléfono utilizable.
+  /// URI de WhatsApp (`https://wa.me/<número internacional>`).
+  ///
+  /// `wa.me` exige el número en formato internacional completo, sin el
+  /// prefijo nacional inicial (`0`). Los números ecuatorianos se guardan
+  /// con formato nacional (`0981112233`); se convierten a internacional
+  /// (`593981112233`) reemplazando el `0` inicial por el código de país
+  /// `593`. Números ya internacionales se conservan tal cual.
+  /// Retorna `null` cuando no hay teléfono utilizable.
   static Uri? whatsAppUri(String? phone) {
     final trimmed = phone?.trim() ?? '';
     final digits = trimmed.replaceAll(RegExp(r'\D'), '');
-    return digits.isEmpty ? null : Uri.parse('https://wa.me/$digits');
+    if (digits.isEmpty) {
+      return null;
+    }
+    final international = _toInternationalEcuador(digits);
+    return Uri.parse('https://wa.me/$international');
+  }
+
+  static String _toInternationalEcuador(String digits) {
+    if (digits.startsWith('0')) {
+      return '593${digits.substring(1)}';
+    }
+    return digits;
   }
 
   /// Inicia una llamada usando las capacidades estándar del dispositivo.

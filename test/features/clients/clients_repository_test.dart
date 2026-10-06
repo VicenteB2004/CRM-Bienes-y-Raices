@@ -8,6 +8,7 @@ import 'package:travi_crm_mobile/core/network/api_client.dart';
 import 'package:travi_crm_mobile/core/network/api_config.dart';
 import 'package:travi_crm_mobile/core/network/api_exception.dart';
 import 'package:travi_crm_mobile/features/clients/data/clients_repository.dart';
+import 'package:travi_crm_mobile/features/clients/data/models/create_client_request.dart';
 
 void main() {
   final config = ApiConfig(baseUri: Uri.parse('http://localhost:5131'));
@@ -197,6 +198,63 @@ void main() {
         throwsA(
           isA<ApiException>()
               .having((e) => e.type, 'type', ApiExceptionType.invalidResponse),
+        ),
+      );
+    });
+  });
+
+  group('createClient', () {
+    test('envía POST /api/clients con el payload y el token', () async {
+      http.Request? captured;
+
+      final repo = repository(
+        MockClient((request) async {
+          captured = request;
+          return http.Response('', 200);
+        }),
+      );
+
+      final request = CreateClientRequest(
+        firstName: 'Ana',
+        lastName: 'Torres',
+        phone: '0991112233',
+        email: 'ana@travi.com',
+      );
+
+      await repo.createClient(request);
+
+      expect(captured!.method, 'POST');
+      expect(captured!.url.path, '/api/clients');
+      expect(captured!.headers['Content-Type'], 'application/json');
+      expect(captured!.headers['Authorization'], 'Bearer jwt-de-prueba');
+
+      final body = jsonDecode(captured!.body) as Map<String, dynamic>;
+      expect(body['firstName'], 'Ana');
+      expect(body['lastName'], 'Torres');
+      expect(body['phone'], '0991112233');
+      expect(body['email'], 'ana@travi.com');
+      expect(body['allowEmail'], isTrue);
+      expect(body['funnel'], 'Clientes');
+      expect(body['status'], 'Nuevo');
+      expect(body['sourcingChannel'], 'NingunMedio');
+      expect(body.containsKey('clientType'), isFalse);
+      expect(body.containsKey('identityDocument'), isFalse);
+    });
+
+    test('lanza ApiException.http cuando el servidor rechaza la solicitud', () async {
+      final repo = repository(
+        MockClient((_) async =>
+            http.Response('{"message":"Datos inválidos"}', 400)),
+      );
+
+      await expectLater(
+        repo.createClient(
+          const CreateClientRequest(firstName: 'Ana', lastName: 'Torres'),
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.type, 'type', ApiExceptionType.http)
+              .having((e) => e.statusCode, 'statusCode', 400),
         ),
       );
     });

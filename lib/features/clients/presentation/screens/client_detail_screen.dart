@@ -89,7 +89,7 @@ class _DetailContent extends StatelessWidget {
         _infoTile(theme, Icons.badge_outlined, 'Documento', client.identityDocument),
         if (client.birthDate != null)
           _infoTile(theme, Icons.cake_outlined, 'Fecha de nacimiento',
-              formatShortDate(client.birthDate!)),
+              formatDateOnly(client.birthDate!)),
         _infoTile(theme, Icons.phone_outlined, 'Teléfono', client.phone),
         _infoTile(theme, Icons.phone_android_outlined, 'Teléfono fijo',
             client.landlinePhone),
@@ -101,7 +101,7 @@ class _DetailContent extends StatelessWidget {
         _infoTile(theme, Icons.sticky_note_2_outlined, 'Observaciones',
             client.observations),
         _infoTile(theme, Icons.event_outlined, 'Fecha de registro',
-            formatShortDate(client.createdAt)),
+            formatDateTimeLocal(client.createdAt)),
       ],
     );
   }
