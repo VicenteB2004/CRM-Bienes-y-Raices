@@ -125,7 +125,8 @@ void main() {
       final notImplemented = AppShellDestination.all.where(
         (destination) =>
             destination != AppShellDestination.clients &&
-            destination != AppShellDestination.home,
+            destination != AppShellDestination.home &&
+            destination != AppShellDestination.properties,
       );
 
       for (final destination in notImplemented) {

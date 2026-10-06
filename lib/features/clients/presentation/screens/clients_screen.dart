@@ -104,14 +104,8 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
     }
   }
 
-  void _showCreationComingSoon() {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('La creación de clientes estará disponible próximamente.'),
-        ),
-      );
+  void _openCreateClient() {
+    context.push('${AppShellDestination.clients.path}/new');
   }
 
   @override
@@ -126,7 +120,7 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
           IconButton(
             tooltip: 'Nuevo cliente',
             icon: const Icon(Icons.add),
-            onPressed: _showCreationComingSoon,
+            onPressed: _openCreateClient,
           ),
         ],
       ),

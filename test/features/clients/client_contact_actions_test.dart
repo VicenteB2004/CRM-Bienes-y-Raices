@@ -33,10 +33,24 @@ void main() {
   });
 
   group('whatsAppUri', () {
-    test('construye wa.me conservando solo los dígitos', () {
+    test('convierte un número nacional ecuatoriano a formato internacional', () {
       expect(
-        ClientContactActions.whatsAppUri('(593) 099 111-2233').toString(),
-        'https://wa.me/5930991112233',
+        ClientContactActions.whatsAppUri('0981112233').toString(),
+        'https://wa.me/593981112233',
+      );
+    });
+
+    test('omite el 0 nacional cuando el número va con separadores', () {
+      expect(
+        ClientContactActions.whatsAppUri('0991 112-233').toString(),
+        'https://wa.me/593991112233',
+      );
+    });
+
+    test('conserva un número que ya trae el código de país 593', () {
+      expect(
+        ClientContactActions.whatsAppUri('+593 98 111 2233').toString(),
+        'https://wa.me/593981112233',
       );
     });
 
