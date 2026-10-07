@@ -7,4 +7,5 @@ public interface IPropertyService
 {
     Task<PagedResult<PropertyListItemResponse>> GetPropertiesAsync(PropertyQuery query);
     Task<PropertyResponse?> GetPropertyByIdAsync(Guid id);
+    Task<PropertyResponse> CreatePropertyAsync(CreatePropertyRequest request);
 }

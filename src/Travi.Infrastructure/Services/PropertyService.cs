@@ -41,6 +41,17 @@ public class PropertyService : IPropertyService
             {
                 Id = p.Id,
                 Code = p.Code,
+                Title = p.Title,
+                PropertyType = p.PropertyType,
+                BusinessType = p.BusinessType,
+                PhysicalStatus = p.PhysicalStatus,
+                Country = p.Country,
+                Province = p.Province,
+                City = p.City,
+                Locality = p.Locality,
+                Zone = p.Zone,
+                PostalCode = p.PostalCode,
+                Address = p.Address,
                 CreatedAt = p.CreatedAt,
             })
             .ToListAsync();
@@ -66,12 +77,49 @@ public class PropertyService : IPropertyService
         return property is null ? null : MapToResponse(property);
     }
 
+    public async Task<PropertyResponse> CreatePropertyAsync(CreatePropertyRequest request)
+    {
+        var property = new Property
+        {
+            Id = Guid.NewGuid(),
+            Code = await GenerateUniqueCodeAsync(),
+            Title = request.Title.Trim(),
+            PropertyType = request.PropertyType!.Value,
+            BusinessType = request.BusinessType!.Value,
+            PhysicalStatus = request.PhysicalStatus!.Value,
+            Country = request.Country?.Trim(),
+            Province = request.Province?.Trim(),
+            City = request.City?.Trim(),
+            Locality = request.Locality?.Trim(),
+            Zone = request.Zone?.Trim(),
+            PostalCode = request.PostalCode?.Trim(),
+            Address = request.Address?.Trim(),
+            CreatedAt = DateTime.UtcNow,
+        };
+
+        _context.Properties.Add(property);
+        await _context.SaveChangesAsync();
+
+        return MapToResponse(property);
+    }
+
     private static PropertyResponse MapToResponse(Property property)
     {
         return new PropertyResponse
         {
             Id = property.Id,
             Code = property.Code,
+            Title = property.Title,
+            PropertyType = property.PropertyType,
+            BusinessType = property.BusinessType,
+            PhysicalStatus = property.PhysicalStatus,
+            Country = property.Country,
+            Province = property.Province,
+            City = property.City,
+            Locality = property.Locality,
+            Zone = property.Zone,
+            PostalCode = property.PostalCode,
+            Address = property.Address,
             CreatedAt = property.CreatedAt,
         };
     }
@@ -91,5 +139,23 @@ public class PropertyService : IPropertyService
             code = "1" + code;
         }
         return code;
+    }
+
+    private async Task<string> GenerateUniqueCodeAsync()
+    {
+        for (int i = 0; i < 10; i++)
+        {
+            var code = GenerateCode();
+            if (!await _context.Properties.AnyAsync(p => p.Code == code))
+            {
+                return code;
+            }
+        }
+        var fallbackCode = GenerateCode();
+        while (await _context.Properties.AnyAsync(p => p.Code == fallbackCode))
+        {
+            fallbackCode = GenerateCode();
+        }
+        return fallbackCode;
     }
 }
