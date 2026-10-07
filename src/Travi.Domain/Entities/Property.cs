@@ -1,8 +1,21 @@
+using Travi.Domain.Enums;
+
 namespace Travi.Domain.Entities;
 
 public class Property
 {
     public Guid Id { get; set; }
     public string Code { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public PropertyType PropertyType { get; set; }
+    public BusinessType BusinessType { get; set; }
+    public PhysicalStatus PhysicalStatus { get; set; }
+    public string? Country { get; set; }
+    public string? Province { get; set; }
+    public string? City { get; set; }
+    public string? Locality { get; set; }
+    public string? Zone { get; set; }
+    public string? PostalCode { get; set; }
+    public string? Address { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
