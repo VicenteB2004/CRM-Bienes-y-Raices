@@ -505,7 +505,18 @@ public class PropertyTests : IDisposable
     private async Task<Property> SeedPropertyAsync(
         string code,
         double? latitude = null,
-        double? longitude = null)
+        double? longitude = null,
+        string? officialIdentifier = null,
+        int? yearBuilt = null,
+        int? bedrooms = null,
+        int? bathrooms = null,
+        int? halfBathrooms = null,
+        int? garages = null,
+        int? floor = null,
+        double? privateArea = null,
+        double? builtArea = null,
+        double? totalArea = null,
+        AreaUnit? areaUnit = null)
     {
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
@@ -520,6 +531,17 @@ public class PropertyTests : IDisposable
             PhysicalStatus = PhysicalStatus.Usado,
             Latitude = latitude,
             Longitude = longitude,
+            OfficialIdentifier = officialIdentifier,
+            YearBuilt = yearBuilt,
+            Bedrooms = bedrooms,
+            Bathrooms = bathrooms,
+            HalfBathrooms = halfBathrooms,
+            Garages = garages,
+            Floor = floor,
+            PrivateArea = privateArea,
+            BuiltArea = builtArea,
+            TotalArea = totalArea,
+            AreaUnit = areaUnit,
             CreatedAt = DateTime.UtcNow,
         };
 
@@ -649,4 +671,285 @@ public class PropertyTests : IDisposable
         Assert.Equal(2.0, result.Longitude);
     }
 
+    public async Task CreateProperty_WithPhysicalInfo_ReturnsCreatedWithFields()
+    {
+        await SeedUserAsync("prop.phys.ok@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.phys.ok@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        request.OfficialIdentifier = "EC-001234";
+        request.YearBuilt = 2020;
+        request.Bedrooms = 3;
+        request.Bathrooms = 2;
+        request.HalfBathrooms = 1;
+        request.Garages = 2;
+        request.Floor = 1;
+        request.PrivateArea = 120.50;
+        request.BuiltArea = 150.00;
+        request.TotalArea = 200.00;
+        request.AreaUnit = AreaUnit.M2;
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal("EC-001234", result!.OfficialIdentifier);
+        Assert.Equal(2020, result.YearBuilt);
+        Assert.Equal(3, result.Bedrooms);
+        Assert.Equal(2, result.Bathrooms);
+        Assert.Equal(1, result.HalfBathrooms);
+        Assert.Equal(2, result.Garages);
+        Assert.Equal(1, result.Floor);
+        Assert.Equal(120.50, result.PrivateArea);
+        Assert.Equal(150.00, result.BuiltArea);
+        Assert.Equal(200.00, result.TotalArea);
+        Assert.Equal(AreaUnit.M2, result.AreaUnit);
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithoutPhysicalInfo_ReturnsCreated()
+    {
+        await SeedUserAsync("prop.phys.none@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.phys.none@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithPhysicalInfo_PersistsFields()
+    {
+        await SeedUserAsync("prop.phys.persist@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.phys.persist@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        request.OfficialIdentifier = "OF-1";
+        request.YearBuilt = 1995;
+        request.Bedrooms = 2;
+        request.Bathrooms = 1;
+        request.HalfBathrooms = 0;
+        request.Garages = 1;
+        request.Floor = 2;
+        request.PrivateArea = 80.0;
+        request.BuiltArea = 90.0;
+        request.TotalArea = 100.0;
+        request.AreaUnit = AreaUnit.Hectareas;
+        var response = await PostPropertyAsync(request, token);
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        var saved = await context.Properties.SingleAsync(p => p.Id == result!.Id);
+        Assert.Equal("OF-1", saved.OfficialIdentifier);
+        Assert.Equal(1995, saved.YearBuilt);
+        Assert.Equal(2, saved.Bedrooms);
+        Assert.Equal(1, saved.Bathrooms);
+        Assert.Equal(0, saved.HalfBathrooms);
+        Assert.Equal(1, saved.Garages);
+        Assert.Equal(2, saved.Floor);
+        Assert.Equal(80.0, saved.PrivateArea);
+        Assert.Equal(90.0, saved.BuiltArea);
+        Assert.Equal(100.0, saved.TotalArea);
+        Assert.Equal(AreaUnit.Hectareas, saved.AreaUnit);
+    }
+
+    [Fact]
+    public async Task CreateProperty_BedroomsNegative_ReturnsBadRequest()
+    {
+        await SeedUserAsync("prop.bed.neg@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.bed.neg@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"bedrooms\":-1}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProperty_BathroomsNegative_ReturnsBadRequest()
+    {
+        await SeedUserAsync("prop.bath.neg@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.bath.neg@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"bathrooms\":-2}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProperty_HalfBathroomsNegative_ReturnsBadRequest()
+    {
+        await SeedUserAsync("prop.half.neg@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.half.neg@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"halfBathrooms\":-1}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProperty_GaragesNegative_ReturnsBadRequest()
+    {
+        await SeedUserAsync("prop.gar.neg@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.gar.neg@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"garages\":-1}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProperty_FloorNegative_ReturnsBadRequest()
+    {
+        await SeedUserAsync("prop.floor.neg@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.floor.neg@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"floor\":-1}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProperty_PrivateAreaNegative_ReturnsBadRequest()
+    {
+        await SeedUserAsync("prop.parea.neg@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.parea.neg@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"privateArea\":-10.5}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProperty_BuiltAreaNegative_ReturnsBadRequest()
+    {
+        await SeedUserAsync("prop.barea.neg@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.barea.neg@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"builtArea\":-1}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProperty_TotalAreaNegative_ReturnsBadRequest()
+    {
+        await SeedUserAsync("prop.tarea.neg@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.tarea.neg@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"totalArea\":-1}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProperty_AreaUnitInvalid_ReturnsBadRequest()
+    {
+        await SeedUserAsync("prop.unit.inv@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.unit.inv@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"areaUnit\":5}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProperty_YearBuilt_SavesAndReturns()
+    {
+        await SeedUserAsync("prop.year.ok@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.year.ok@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        request.YearBuilt = 1980;
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal(1980, result!.YearBuilt);
+    }
+
+    [Fact]
+    public async Task GetProperty_ReturnsPhysicalInfo()
+    {
+        await SeedUserAsync("prop.get.phys@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.get.phys@example.com", "Password123!");
+        var property = await SeedPropertyAsync("98210", null, null, "OFF-123", 2010, 4, 3, 1, 2, 0, 200.0, 220.0, 300.0, AreaUnit.Cuadras);
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var response = await client.GetAsync($"/api/properties/{property.Id}");
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal("OFF-123", result!.OfficialIdentifier);
+        Assert.Equal(2010, result.YearBuilt);
+        Assert.Equal(4, result.Bedrooms);
+        Assert.Equal(3, result.Bathrooms);
+        Assert.Equal(1, result.HalfBathrooms);
+        Assert.Equal(2, result.Garages);
+        Assert.Equal(0, result.Floor);
+        Assert.Equal(200.0, result.PrivateArea);
+        Assert.Equal(220.0, result.BuiltArea);
+        Assert.Equal(300.0, result.TotalArea);
+        Assert.Equal(AreaUnit.Cuadras, result.AreaUnit);
+    }
+
+    [Fact]
+    public async Task GetProperties_List_ReturnsPhysicalInfo()
+    {
+        await SeedUserAsync("prop.list.phys@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.list.phys@example.com", "Password123!");
+        var property = await SeedPropertyAsync("98211", null, null, "OFF-456", 2015, 2, 1, 0, 1, 5, 50.0, 60.0, 70.0, AreaUnit.Varas);
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var response = await client.GetAsync($"/api/properties?search={property.Code}&page=1&pageSize=10");
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<PagedResult<PropertyListItemResponse>>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Single(result!.Items);
+        Assert.Equal("OFF-456", result.Items[0].OfficialIdentifier);
+        Assert.Equal(2015, result.Items[0].YearBuilt);
+        Assert.Equal(2, result.Items[0].Bedrooms);
+        Assert.Equal(1, result.Items[0].Bathrooms);
+        Assert.Equal(0, result.Items[0].HalfBathrooms);
+        Assert.Equal(1, result.Items[0].Garages);
+        Assert.Equal(5, result.Items[0].Floor);
+        Assert.Equal(50.0, result.Items[0].PrivateArea);
+        Assert.Equal(60.0, result.Items[0].BuiltArea);
+        Assert.Equal(70.0, result.Items[0].TotalArea);
+        Assert.Equal(AreaUnit.Varas, result.Items[0].AreaUnit);
+    }
+
+    [Fact]
+    public async Task GetProperties_ExistingPropertyWithoutPhysicalInfo_StillListed()
+    {
+        await SeedUserAsync("prop.list.compat@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.list.compat@example.com", "Password123!");
+        var property = await SeedPropertyAsync("98212");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var response = await client.GetAsync($"/api/properties?search={property.Code}&page=1&pageSize=10");
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<PagedResult<PropertyListItemResponse>>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Single(result!.Items);
+        Assert.Equal(property.Id, result.Items[0].Id);
+        Assert.Equal(property.Code, result.Items[0].Code);
+        Assert.Null(result.Items[0].OfficialIdentifier);
+        Assert.Null(result.Items[0].YearBuilt);
+        Assert.Null(result.Items[0].Bedrooms);
+    }
 }
