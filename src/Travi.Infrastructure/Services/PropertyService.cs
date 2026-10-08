@@ -52,6 +52,8 @@ public class PropertyService : IPropertyService
                 Zone = p.Zone,
                 PostalCode = p.PostalCode,
                 Address = p.Address,
+                Latitude = p.Latitude,
+                Longitude = p.Longitude,
                 CreatedAt = p.CreatedAt,
             })
             .ToListAsync();
@@ -94,6 +96,8 @@ public class PropertyService : IPropertyService
             Zone = request.Zone?.Trim(),
             PostalCode = request.PostalCode?.Trim(),
             Address = request.Address?.Trim(),
+            Latitude = request.Latitude,
+            Longitude = request.Longitude,
             CreatedAt = DateTime.UtcNow,
         };
 
@@ -120,6 +124,8 @@ public class PropertyService : IPropertyService
             Zone = property.Zone,
             PostalCode = property.PostalCode,
             Address = property.Address,
+            Latitude = property.Latitude,
+            Longitude = property.Longitude,
             CreatedAt = property.CreatedAt,
         };
     }
