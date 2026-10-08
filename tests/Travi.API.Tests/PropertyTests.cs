@@ -98,7 +98,7 @@ public class PropertyTests : IDisposable
         await SeedUserAsync("prop.search@example.com", "Password123!");
         var token = await LoginAndGetTokenAsync("prop.search@example.com", "Password123!");
 
-        var property = await SeedPropertyAsync("48210");
+        var property = await SeedPropertyAsync("48210", -2.1894, -79.8891);
 
         var httpClientSearch = _factory.CreateClient();
         httpClientSearch.DefaultRequestHeaders.Authorization =
@@ -110,6 +110,8 @@ public class PropertyTests : IDisposable
 
         Assert.NotNull(result);
         Assert.Single(result!.Items);
+        Assert.Equal(-2.1894, result.Items[0].Latitude);
+        Assert.Equal(-79.8891, result.Items[0].Longitude);
         Assert.Equal(property.Code, result.Items[0].Code);
         Assert.Equal(property.Id, result.Items[0].Id);
     }
@@ -500,7 +502,10 @@ public class PropertyTests : IDisposable
         return user;
     }
 
-    private async Task<Property> SeedPropertyAsync(string code)
+    private async Task<Property> SeedPropertyAsync(
+        string code,
+        double? latitude = null,
+        double? longitude = null)
     {
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
@@ -513,6 +518,8 @@ public class PropertyTests : IDisposable
             PropertyType = PropertyType.Casa,
             BusinessType = BusinessType.Vender,
             PhysicalStatus = PhysicalStatus.Usado,
+            Latitude = latitude,
+            Longitude = longitude,
             CreatedAt = DateTime.UtcNow,
         };
 
@@ -521,4 +528,125 @@ public class PropertyTests : IDisposable
 
         return property;
     }
+
+    [Fact]
+    public async Task CreateProperty_WithCoordinates_ReturnsCreatedAndCoordinates()
+    {
+        await SeedUserAsync("prop.coord.ok@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.coord.ok@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        request.Latitude = -2.1894;
+        request.Longitude = -79.8891;
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal(-2.1894, result!.Latitude);
+        Assert.Equal(-79.8891, result.Longitude);
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithCoordinates_PersistsCoordinates()
+    {
+        await SeedUserAsync("prop.coord.persist@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.coord.persist@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        request.Latitude = 0.5;
+        request.Longitude = 120.0;
+        var response = await PostPropertyAsync(request, token);
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        var saved = await context.Properties.SingleAsync(p => p.Id == result!.Id);
+        Assert.Equal(0.5, saved.Latitude);
+        Assert.Equal(120.0, saved.Longitude);
+    }
+
+    [Fact]
+    public async Task CreateProperty_LatitudeTooLow_ReturnsBadRequest()
+    {
+        await SeedUserAsync("prop.lat.low@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.lat.low@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"latitude\":-91}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProperty_LatitudeTooHigh_ReturnsBadRequest()
+    {
+        await SeedUserAsync("prop.lat.high@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.lat.high@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"latitude\":91}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProperty_LongitudeTooLow_ReturnsBadRequest()
+    {
+        await SeedUserAsync("prop.long.low@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.long.low@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"longitude\":-181}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProperty_LongitudeTooHigh_ReturnsBadRequest()
+    {
+        await SeedUserAsync("prop.long.high@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.long.high@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"longitude\":181}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithoutCoordinates_StillWorks()
+    {
+        await SeedUserAsync("prop.nocoord@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.nocoord@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        request.Latitude = null;
+        request.Longitude = null;
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetProperty_ReturnsCoordinates()
+    {
+        await SeedUserAsync("prop.getcoord@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.getcoord@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        request.Latitude = 1.0;
+        request.Longitude = 2.0;
+        var response = await PostPropertyAsync(request, token);
+        response.EnsureSuccessStatusCode();
+        var created = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        var httpClient = _factory.CreateClient();
+        httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var getResponse = await httpClient.GetAsync($"/api/properties/{created!.Id}");
+        getResponse.EnsureSuccessStatusCode();
+        var result = await getResponse.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal(1.0, result!.Latitude);
+        Assert.Equal(2.0, result.Longitude);
+    }
+
 }

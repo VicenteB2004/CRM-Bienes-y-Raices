@@ -17,5 +17,7 @@ public class PropertyListItemResponse
     public string? Zone { get; set; }
     public string? PostalCode { get; set; }
     public string? Address { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
     public DateTime CreatedAt { get; set; }
 }
