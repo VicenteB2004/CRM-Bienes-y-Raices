@@ -19,5 +19,17 @@ public class Property
     public string? Address { get; set; }
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
+
+    public string? OfficialIdentifier { get; set; }
+    public int? YearBuilt { get; set; }
+    public int? Bedrooms { get; set; }
+    public int? Bathrooms { get; set; }
+    public int? HalfBathrooms { get; set; }
+    public int? Garages { get; set; }
+    public int? Floor { get; set; }
+    public double? PrivateArea { get; set; }
+    public double? BuiltArea { get; set; }
+    public double? TotalArea { get; set; }
+    public AreaUnit? AreaUnit { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

@@ -101,6 +101,18 @@ namespace Travi.Infrastructure.Data.Migrations
                     b.Property<string>("Address")
                         .HasColumnType("text");
 
+                    b.Property<int?>("AreaUnit")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Bathrooms")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Bedrooms")
+                        .HasColumnType("integer");
+
+                    b.Property<double?>("BuiltArea")
+                        .HasColumnType("double precision");
+
                     b.Property<int>("BusinessType")
                         .HasColumnType("integer");
 
@@ -117,6 +129,15 @@ namespace Travi.Infrastructure.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("Floor")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Garages")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("HalfBathrooms")
+                        .HasColumnType("integer");
+
                     b.Property<double?>("Latitude")
                         .HasColumnType("double precision");
 
@@ -126,11 +147,17 @@ namespace Travi.Infrastructure.Data.Migrations
                     b.Property<double?>("Longitude")
                         .HasColumnType("double precision");
 
+                    b.Property<string>("OfficialIdentifier")
+                        .HasColumnType("text");
+
                     b.Property<int>("PhysicalStatus")
                         .HasColumnType("integer");
 
                     b.Property<string>("PostalCode")
                         .HasColumnType("text");
+
+                    b.Property<double?>("PrivateArea")
+                        .HasColumnType("double precision");
 
                     b.Property<int>("PropertyType")
                         .HasColumnType("integer");
@@ -141,6 +168,12 @@ namespace Travi.Infrastructure.Data.Migrations
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<double?>("TotalArea")
+                        .HasColumnType("double precision");
+
+                    b.Property<int?>("YearBuilt")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Zone")
                         .HasColumnType("text");

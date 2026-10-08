@@ -35,4 +35,36 @@ public class CreatePropertyRequest
 
     [Range(-180, 180)]
     public double? Longitude { get; set; }
+
+    public string? OfficialIdentifier { get; set; }
+
+    public int? YearBuilt { get; set; }
+
+    [Range(0, int.MaxValue)]
+    public int? Bedrooms { get; set; }
+
+    [Range(0, int.MaxValue)]
+    public int? Bathrooms { get; set; }
+
+    [Range(0, int.MaxValue)]
+    public int? HalfBathrooms { get; set; }
+
+    [Range(0, int.MaxValue)]
+    public int? Garages { get; set; }
+
+    [Range(0, int.MaxValue)]
+    public int? Floor { get; set; }
+
+    [Range(0, double.MaxValue)]
+    public double? PrivateArea { get; set; }
+
+    [Range(0, double.MaxValue)]
+    public double? BuiltArea { get; set; }
+
+    [Range(0, double.MaxValue)]
+    public double? TotalArea { get; set; }
+
+    [EnumDataType(typeof(AreaUnit))]
+    public AreaUnit? AreaUnit { get; set; }
+
 }
