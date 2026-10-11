@@ -92,6 +92,116 @@ namespace Travi.Infrastructure.Data.Migrations
                     b.ToTable("Clients");
                 });
 
+            modelBuilder.Entity("Travi.Domain.Entities.Feature", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Features");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("a6d7e8f9-0c1d-2e3f-4a5b-6c7d8e9f0a1b"),
+                            Category = 0,
+                            Name = "Aire acondicionado"
+                        },
+                        new
+                        {
+                            Id = new Guid("b7e8f90a-1d2e-3f4a-5b6c-7d8e9f0a1b2c"),
+                            Category = 0,
+                            Name = "Amoblado"
+                        },
+                        new
+                        {
+                            Id = new Guid("c8f90a1b-2e3f-4a5b-6c7d-8e9f0a1b2c3d"),
+                            Category = 0,
+                            Name = "Balcón"
+                        },
+                        new
+                        {
+                            Id = new Guid("d9a01b2c-3f4a-5b6c-7d8e-9f0a1b2c3d4e"),
+                            Category = 0,
+                            Name = "Internet"
+                        },
+                        new
+                        {
+                            Id = new Guid("ea1b2c3d-4a5b-6c7d-8e9f-0a1b2c3d4e5f"),
+                            Category = 0,
+                            Name = "Jacuzzi"
+                        },
+                        new
+                        {
+                            Id = new Guid("fb2c3d4e-5b6c-7d8e-9f0a-1b2c3d4e5f60"),
+                            Category = 0,
+                            Name = "Cocina equipada"
+                        },
+                        new
+                        {
+                            Id = new Guid("0c3d4e5f-6c7d-8e9f-0a1b-2c3d4e5f6071"),
+                            Category = 0,
+                            Name = "Terraza"
+                        },
+                        new
+                        {
+                            Id = new Guid("1d4e5f60-7d8e-9f0a-1b2c-3d4e5f607182"),
+                            Category = 1,
+                            Name = "Área social"
+                        },
+                        new
+                        {
+                            Id = new Guid("2e5f6071-8e9f-0a1b-2c3d-4e5f60718293"),
+                            Category = 1,
+                            Name = "Jardín"
+                        },
+                        new
+                        {
+                            Id = new Guid("3f607182-9f0a-1b2c-3d4e-5f60718293a4"),
+                            Category = 1,
+                            Name = "Patio"
+                        },
+                        new
+                        {
+                            Id = new Guid("40607183-a01b-2c3d-4e5f-60718293a4b5"),
+                            Category = 1,
+                            Name = "Cancha deportiva"
+                        },
+                        new
+                        {
+                            Id = new Guid("51618294-b12c-3d4e-5f60-718293a4b5c6"),
+                            Category = 1,
+                            Name = "Gimnasio"
+                        },
+                        new
+                        {
+                            Id = new Guid("627293a5-c23d-4e5f-6071-8293a4b5c6d7"),
+                            Category = 1,
+                            Name = "Piscina"
+                        },
+                        new
+                        {
+                            Id = new Guid("7382a4b6-d34e-5f60-7182-93a4b5c6d7e8"),
+                            Category = 1,
+                            Name = "Ascensor"
+                        },
+                        new
+                        {
+                            Id = new Guid("8493a4b7-e45f-6071-8293-a4b5c6d7e8f9"),
+                            Category = 1,
+                            Name = "Seguridad"
+                        });
+                });
+
             modelBuilder.Entity("Travi.Domain.Entities.Property", b =>
                 {
                     b.Property<Guid>("Id")
@@ -186,6 +296,21 @@ namespace Travi.Infrastructure.Data.Migrations
                     b.ToTable("Properties");
                 });
 
+            modelBuilder.Entity("Travi.Domain.Entities.PropertyFeature", b =>
+                {
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FeatureId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("PropertyId", "FeatureId");
+
+                    b.HasIndex("FeatureId");
+
+                    b.ToTable("PropertyFeatures");
+                });
+
             modelBuilder.Entity("Travi.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -220,6 +345,35 @@ namespace Travi.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("Travi.Domain.Entities.PropertyFeature", b =>
+                {
+                    b.HasOne("Travi.Domain.Entities.Feature", "Feature")
+                        .WithMany("PropertyFeatures")
+                        .HasForeignKey("FeatureId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Travi.Domain.Entities.Property", "Property")
+                        .WithMany("PropertyFeatures")
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Feature");
+
+                    b.Navigation("Property");
+                });
+
+            modelBuilder.Entity("Travi.Domain.Entities.Feature", b =>
+                {
+                    b.Navigation("PropertyFeatures");
+                });
+
+            modelBuilder.Entity("Travi.Domain.Entities.Property", b =>
+                {
+                    b.Navigation("PropertyFeatures");
                 });
 #pragma warning restore 612, 618
         }

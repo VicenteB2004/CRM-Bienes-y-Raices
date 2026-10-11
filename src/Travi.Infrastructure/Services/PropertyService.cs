@@ -32,42 +32,16 @@ public class PropertyService : IPropertyService
 
         var totalItems = await properties.CountAsync();
 
-        var items = await properties
+        var pageItems = await properties
+            .Include(p => p.PropertyFeatures)
+            .ThenInclude(pf => pf.Feature)
             .OrderBy(p => p.Code)
             .ThenBy(p => p.Id)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
-            .Select(p => new PropertyListItemResponse
-            {
-                Id = p.Id,
-                Code = p.Code,
-                Title = p.Title,
-                PropertyType = p.PropertyType,
-                BusinessType = p.BusinessType,
-                PhysicalStatus = p.PhysicalStatus,
-                Country = p.Country,
-                Province = p.Province,
-                City = p.City,
-                Locality = p.Locality,
-                Zone = p.Zone,
-                PostalCode = p.PostalCode,
-                Address = p.Address,
-                Latitude = p.Latitude,
-                Longitude = p.Longitude,
-                OfficialIdentifier = p.OfficialIdentifier,
-                YearBuilt = p.YearBuilt,
-                Bedrooms = p.Bedrooms,
-                Bathrooms = p.Bathrooms,
-                HalfBathrooms = p.HalfBathrooms,
-                Garages = p.Garages,
-                Floor = p.Floor,
-                PrivateArea = p.PrivateArea,
-                BuiltArea = p.BuiltArea,
-                TotalArea = p.TotalArea,
-                AreaUnit = p.AreaUnit,
-                CreatedAt = p.CreatedAt,
-            })
             .ToListAsync();
+
+        var items = pageItems.Select(MapToList).ToList();
 
         var totalPages = (int)Math.Ceiling(totalItems / (double)query.PageSize);
 
@@ -85,13 +59,35 @@ public class PropertyService : IPropertyService
     {
         var property = await _context.Properties
             .AsNoTracking()
+            .Include(p => p.PropertyFeatures)
+            .ThenInclude(pf => pf.Feature)
             .FirstOrDefaultAsync(p => p.Id == id);
 
         return property is null ? null : MapToResponse(property);
     }
 
-    public async Task<PropertyResponse> CreatePropertyAsync(CreatePropertyRequest request)
+    public async Task<CreatePropertyResult> CreatePropertyAsync(CreatePropertyRequest request)
     {
+        var featureIds = request.FeatureIds?.Distinct().ToList() ?? new List<Guid>();
+
+        if (request.FeatureIds is not null && featureIds.Count != request.FeatureIds.Count)
+        {
+            return new CreatePropertyResult { InvalidFeatures = true };
+        }
+
+        List<Feature> features = new();
+        if (featureIds.Count > 0)
+        {
+            features = await _context.Features
+                .Where(f => featureIds.Contains(f.Id))
+                .ToListAsync();
+
+            if (features.Count != featureIds.Count)
+            {
+                return new CreatePropertyResult { InvalidFeatures = true };
+            }
+        }
+
         var property = new Property
         {
             Id = Guid.NewGuid(),
@@ -123,10 +119,20 @@ public class PropertyService : IPropertyService
             CreatedAt = DateTime.UtcNow,
         };
 
+        foreach (var feature in features)
+        {
+            property.PropertyFeatures.Add(new PropertyFeature
+            {
+                PropertyId = property.Id,
+                FeatureId = feature.Id,
+                Feature = feature,
+            });
+        }
+
         _context.Properties.Add(property);
         await _context.SaveChangesAsync();
 
-        return MapToResponse(property);
+        return new CreatePropertyResult { Property = MapToResponse(property) };
     }
 
     private static PropertyResponse MapToResponse(Property property)
@@ -159,8 +165,57 @@ public class PropertyService : IPropertyService
             BuiltArea = property.BuiltArea,
             TotalArea = property.TotalArea,
             AreaUnit = property.AreaUnit,
+            Features = MapFeatures(property),
             CreatedAt = property.CreatedAt,
         };
+    }
+
+    private static PropertyListItemResponse MapToList(Property property)
+    {
+        return new PropertyListItemResponse
+        {
+            Id = property.Id,
+            Code = property.Code,
+            Title = property.Title,
+            PropertyType = property.PropertyType,
+            BusinessType = property.BusinessType,
+            PhysicalStatus = property.PhysicalStatus,
+            Country = property.Country,
+            Province = property.Province,
+            City = property.City,
+            Locality = property.Locality,
+            Zone = property.Zone,
+            PostalCode = property.PostalCode,
+            Address = property.Address,
+            Latitude = property.Latitude,
+            Longitude = property.Longitude,
+            OfficialIdentifier = property.OfficialIdentifier,
+            YearBuilt = property.YearBuilt,
+            Bedrooms = property.Bedrooms,
+            Bathrooms = property.Bathrooms,
+            HalfBathrooms = property.HalfBathrooms,
+            Garages = property.Garages,
+            Floor = property.Floor,
+            PrivateArea = property.PrivateArea,
+            BuiltArea = property.BuiltArea,
+            TotalArea = property.TotalArea,
+            AreaUnit = property.AreaUnit,
+            Features = MapFeatures(property),
+            CreatedAt = property.CreatedAt,
+        };
+    }
+
+    private static List<FeatureResponse> MapFeatures(Property property)
+    {
+        return property.PropertyFeatures
+            .Select(pf => new FeatureResponse
+            {
+                Id = pf.Feature.Id,
+                Name = pf.Feature.Name,
+                Category = pf.Feature.Category,
+            })
+            .OrderBy(f => f.Name)
+            .ToList();
     }
 
     public string GenerateCode()

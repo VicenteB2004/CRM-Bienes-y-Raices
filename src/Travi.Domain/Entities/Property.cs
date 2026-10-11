@@ -31,5 +31,6 @@ public class Property
     public double? BuiltArea { get; set; }
     public double? TotalArea { get; set; }
     public AreaUnit? AreaUnit { get; set; }
+    public ICollection<PropertyFeature> PropertyFeatures { get; set; } = new List<PropertyFeature>();
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

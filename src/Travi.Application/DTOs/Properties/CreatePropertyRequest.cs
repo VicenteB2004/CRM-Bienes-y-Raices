@@ -67,4 +67,5 @@ public class CreatePropertyRequest
     [EnumDataType(typeof(AreaUnit))]
     public AreaUnit? AreaUnit { get; set; }
 
+    public List<Guid>? FeatureIds { get; set; }
 }
