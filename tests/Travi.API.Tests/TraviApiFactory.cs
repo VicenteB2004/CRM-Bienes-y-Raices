@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Travi.Infrastructure.Data;
 
 namespace Travi.API.Tests;
@@ -29,5 +30,16 @@ public class TraviApiFactory : WebApplicationFactory<Program>
             services.AddDbContext<TraviDbContext>(options =>
                 options.UseInMemoryDatabase(_databaseName));
         });
+    }
+
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        var host = base.CreateHost(builder);
+
+        using var scope = host.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        context.Database.EnsureCreated();
+
+        return host;
     }
 }

@@ -671,6 +671,7 @@ public class PropertyTests : IDisposable
         Assert.Equal(2.0, result.Longitude);
     }
 
+    [Fact]
     public async Task CreateProperty_WithPhysicalInfo_ReturnsCreatedWithFields()
     {
         await SeedUserAsync("prop.phys.ok@example.com", "Password123!");
@@ -951,5 +952,156 @@ public class PropertyTests : IDisposable
         Assert.Null(result.Items[0].OfficialIdentifier);
         Assert.Null(result.Items[0].YearBuilt);
         Assert.Null(result.Items[0].Bedrooms);
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithoutFeatures_CreatesWithEmptyFeatures()
+    {
+        await SeedUserAsync("prop.feat.none@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.feat.none@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.NotNull(result!.Features);
+        Assert.Empty(result.Features);
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithFeatures_ReturnsAndPersistsFeatures()
+    {
+        await SeedUserAsync("prop.feat.many@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.feat.many@example.com", "Password123!");
+        var featureIds = await GetFeatureIdsAsync(3);
+        var request = BuildValidCreateRequest();
+        request.FeatureIds = featureIds;
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal(3, result!.Features.Count);
+        Assert.All(result.Features, f => Assert.Contains(f.Id, featureIds));
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        var saved = await context.PropertyFeatures
+            .Where(pf => pf.PropertyId == result.Id)
+            .ToListAsync();
+        Assert.Equal(3, saved.Count);
+        Assert.All(featureIds, id => Assert.Contains(saved, pf => pf.FeatureId == id));
+    }
+
+    [Fact]
+    public async Task GetProperty_WithFeatures_ReturnsFeatures()
+    {
+        await SeedUserAsync("prop.feat.detail@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.feat.detail@example.com", "Password123!");
+        var featureIds = await GetFeatureIdsAsync(2);
+        var request = BuildValidCreateRequest();
+        request.FeatureIds = featureIds;
+        var response = await PostPropertyAsync(request, token);
+        response.EnsureSuccessStatusCode();
+        var created = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var detailResponse = await client.GetAsync($"/api/properties/{created!.Id}");
+        detailResponse.EnsureSuccessStatusCode();
+        var result = await detailResponse.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal(2, result!.Features.Count);
+        Assert.All(result.Features, f => Assert.False(string.IsNullOrWhiteSpace(f.Name)));
+    }
+
+    [Fact]
+    public async Task GetProperties_WithFeatures_ReturnsFeaturesInList()
+    {
+        await SeedUserAsync("prop.feat.list@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.feat.list@example.com", "Password123!");
+        var featureIds = await GetFeatureIdsAsync(2);
+        var request = BuildValidCreateRequest();
+        request.FeatureIds = featureIds;
+        var createResponse = await PostPropertyAsync(request, token);
+        createResponse.EnsureSuccessStatusCode();
+        var created = await createResponse.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var listResponse = await client.GetAsync($"/api/properties?search={created!.Code}&page=1&pageSize=10");
+        listResponse.EnsureSuccessStatusCode();
+        var result = await listResponse.Content.ReadFromJsonAsync<PagedResult<PropertyListItemResponse>>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Single(result!.Items);
+        Assert.Equal(2, result.Items[0].Features.Count);
+    }
+
+    [Fact]
+    public async Task GetProperties_ExistingPropertyWithoutFeatures_ReturnsEmptyCollection()
+    {
+        await SeedUserAsync("prop.feat.compat@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.feat.compat@example.com", "Password123!");
+        var property = await SeedPropertyAsync("97210");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var response = await client.GetAsync($"/api/properties/{property.Id}");
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.NotNull(result!.Features);
+        Assert.Empty(result.Features);
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithNonexistentFeature_ReturnsBadRequestAndNoPersist()
+    {
+        await SeedUserAsync("prop.feat.missing@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.feat.missing@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        request.FeatureIds = new List<Guid> { Guid.NewGuid() };
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Properties.AnyAsync(p => p.Title == request.Title));
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithDuplicateFeature_ReturnsBadRequestAndNoPersist()
+    {
+        await SeedUserAsync("prop.feat.dup@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.feat.dup@example.com", "Password123!");
+        var featureId = (await GetFeatureIdsAsync(1))[0];
+        var request = BuildValidCreateRequest();
+        request.FeatureIds = new List<Guid> { featureId, featureId };
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Properties.AnyAsync(p => p.Title == request.Title));
+    }
+
+    private async Task<List<Guid>> GetFeatureIdsAsync(int count)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        return await context.Features
+            .OrderBy(f => f.Name)
+            .Select(f => f.Id)
+            .Take(count)
+            .ToListAsync();
+    }
+
+    [Fact]
+    public async Task FeatureCatalog_IsInitializedWith15Features()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        var features = await context.Features.ToListAsync();
+        Assert.Equal(15, features.Count);
+        Assert.Equal(7, features.Count(f => f.Category == FeatureCategory.Interna));
+        Assert.Equal(8, features.Count(f => f.Category == FeatureCategory.Externa));
     }
 }

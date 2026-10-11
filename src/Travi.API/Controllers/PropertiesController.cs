@@ -41,8 +41,13 @@ public class PropertiesController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreatePropertyRequest request)
     {
-        var property = await _propertyService.CreatePropertyAsync(request);
+        var result = await _propertyService.CreatePropertyAsync(request);
 
-        return Created($"/api/properties/{property.Id}", property);
+        if (result.InvalidFeatures)
+        {
+            return BadRequest();
+        }
+
+        return Created($"/api/properties/{result.Property!.Id}", result.Property);
     }
 }

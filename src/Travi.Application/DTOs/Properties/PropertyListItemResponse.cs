@@ -30,5 +30,6 @@ public class PropertyListItemResponse
     public double? BuiltArea { get; set; }
     public double? TotalArea { get; set; }
     public AreaUnit? AreaUnit { get; set; }
+    public List<FeatureResponse> Features { get; set; } = new();
     public DateTime CreatedAt { get; set; }
 }
