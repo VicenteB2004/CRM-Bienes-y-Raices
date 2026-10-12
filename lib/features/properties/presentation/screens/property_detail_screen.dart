@@ -5,11 +5,13 @@ import '../../../../app/theme/app_colors.dart';
 import '../../data/models/property.dart';
 import '../../data/models/property_options.dart';
 import '../providers/properties_controller.dart';
+import '../widgets/property_empty_state.dart';
 
 /// Detalle de un inmueble consultado desde `GET /api/properties/{id}`.
 ///
-/// Muestra únicamente los campos que el backend entrega en el contrato;
-/// no presenta precio, fotografías, asesor ni difusión.
+/// La ficha organiza la información en seis pestañas horizontales. Solo la
+/// pestaña Detalles muestra datos reales; las demás están pendientes de
+/// integración con el backend y presentan estados vacíos explícitos.
 class PropertyDetailScreen extends ConsumerWidget {
   const PropertyDetailScreen({super.key, required this.propertyId});
 
@@ -27,14 +29,198 @@ class PropertyDetailScreen extends ConsumerWidget {
           message: propertiesErrorMessage(error),
           onRetry: () => ref.invalidate(propertyDetailProvider(propertyId)),
         ),
-        data: (property) => _DetailContent(property: property),
+        data: (property) => _DetailTabs(property: property),
       ),
     );
   }
 }
 
-class _DetailContent extends StatelessWidget {
-  const _DetailContent({required this.property});
+/// Encabezado fijo, barra de pestañas y contenido de la sección activa.
+class _DetailTabs extends StatelessWidget {
+  const _DetailTabs({required this.property});
+
+  final Property property;
+
+  static const List<String> _tabLabels = <String>[
+    'Detalles',
+    'Clientes',
+    'Documentos',
+    'Historial',
+    'Publicaciones',
+    'Notas',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: _tabLabels.length,
+      child: Column(
+        children: [
+          _DetailHeader(property: property),
+          TabBar(
+            isScrollable: true,
+            labelColor: AppColors.primary,
+            unselectedLabelColor: AppColors.textSecondary,
+            indicatorColor: AppColors.primary,
+            labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+            tabs: [for (final label in _tabLabels) Tab(text: label)],
+          ),
+          const Divider(height: 1, color: AppColors.border),
+          Expanded(
+            child: TabBarView(
+              children: [
+                _DetailsTab(property: property),
+                const _PendingTab(
+                  emptyKey: Key('property_section_clientes'),
+                  title: 'Clientes',
+                  message:
+                      'La gestión de clientes vinculados y posibles interesados '
+                      'estará disponible cuando exista soporte en el backend.',
+                ),
+                const _PendingTab(
+                  emptyKey: Key('property_section_documentos'),
+                  title: 'Documentos',
+                  message:
+                      'La gestión documental estará disponible cuando exista '
+                      'soporte en el backend.',
+                ),
+                const _PendingTab(
+                  emptyKey: Key('property_section_historial'),
+                  title: 'Historial',
+                  message:
+                      'El historial de cambios estará disponible cuando exista '
+                      'soporte en el backend.',
+                ),
+                const _PendingTab(
+                  emptyKey: Key('property_section_publicaciones'),
+                  title: 'Publicaciones',
+                  message:
+                      'Las publicaciones en portales estarán disponibles cuando '
+                      'exista soporte en el backend.',
+                ),
+                const _PendingTab(
+                  emptyKey: Key('property_section_notas'),
+                  title: 'Notas',
+                  message:
+                      'Las notas estarán disponibles cuando exista soporte en '
+                      'el backend.',
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Encabezado con los datos reales disponibles y las acciones de la ficha.
+///
+/// Las acciones sin implementación real aparecen deshabilitadas con una
+/// indicación de que todavía no están disponibles.
+class _DetailHeader extends StatelessWidget {
+  const _DetailHeader({required this.property});
+
+  final Property property;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      color: AppColors.surface,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            property.title,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Cód: ${property.code}',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          if (property.businessTypes.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final type in property.businessTypes)
+                  _accentChip(PropertyOptions.label(type)),
+              ],
+            ),
+          ],
+          if (_filled(property.propertyType) ||
+              _filled(property.availability) ||
+              _filled(property.physicalStatus) ||
+              _filled(property.label)) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (_filled(property.propertyType))
+                  _softChip(PropertyOptions.label(property.propertyType)),
+                if (_filled(property.availability))
+                  _softChip(PropertyOptions.label(property.availability)),
+                if (_filled(property.physicalStatus))
+                  _softChip(PropertyOptions.label(property.physicalStatus)),
+                if (_filled(property.label))
+                  _softChip(PropertyOptions.label(property.label)),
+              ],
+            ),
+          ],
+          const SizedBox(height: 8),
+          const _HeaderActions(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Acciones de la ficha. Ninguna tiene soporte real todavía.
+class _HeaderActions extends StatelessWidget {
+  const _HeaderActions();
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      children: const [
+        _DisabledAction(icon: Icons.picture_as_pdf_outlined, label: 'PDF'),
+        _DisabledAction(icon: Icons.mail_outline, label: 'Correo'),
+        _DisabledAction(icon: Icons.share_outlined, label: 'Compartir'),
+      ],
+    );
+  }
+}
+
+class _DisabledAction extends StatelessWidget {
+  const _DisabledAction({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: null,
+      tooltip: '$label: no disponible',
+      icon: Icon(icon),
+    );
+  }
+}
+
+/// Pestaña Detalles: multimedia y las secciones reales del inmueble.
+class _DetailsTab extends StatelessWidget {
+  const _DetailsTab({required this.property});
 
   final Property property;
 
@@ -45,36 +231,20 @@ class _DetailContent extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          property.title,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Cód: ${property.code}',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        _Section(
+          title: 'Multimedia',
           children: [
-            if (_filled(property.propertyType))
-              _chip(PropertyOptions.label(property.propertyType)),
-            if (_filled(property.availability))
-              _chip(PropertyOptions.label(property.availability)),
-            if (_filled(property.physicalStatus))
-              _chip(PropertyOptions.label(property.physicalStatus)),
-            if (_filled(property.label))
-              _chip(PropertyOptions.label(property.label)),
+            const PropertyEmptyState(
+              key: Key('property_section_multimedia'),
+              icon: Icons.photo_library_outlined,
+              title: 'Sin imágenes',
+              message:
+                  'Este inmueble todavía no tiene fotografías. La carga de '
+                  'imágenes estará disponible cuando exista soporte en el '
+                  'backend.',
+            ),
           ],
         ),
-        const SizedBox(height: 20),
         _Section(
           title: 'Ubicación',
           children: [
@@ -122,7 +292,7 @@ class _DetailContent extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   for (final type in property.businessTypes)
-                    _chip(PropertyOptions.label(type)),
+                    _softChip(PropertyOptions.label(type)),
                 ],
               ),
             ],
@@ -136,30 +306,12 @@ class _DetailContent extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   for (final feature in property.features)
-                    _chip(feature.name),
+                    _softChip(feature.name),
                 ],
               ),
             ],
           ),
       ],
-    );
-  }
-
-  Widget _chip(String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: AppColors.primary,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
     );
   }
 
@@ -200,8 +352,6 @@ class _DetailContent extends StatelessWidget {
     );
   }
 
-  static bool _filled(String? value) => value != null && value.isNotEmpty;
-
   static String? _count(int value) => value > 0 ? value.toString() : null;
 
   static String? _area(Property property, double? value) {
@@ -215,6 +365,40 @@ class _DetailContent extends StatelessWidget {
         ? PropertyOptions.label(property.areaUnit)
         : 'm²';
     return '$text $unit';
+  }
+}
+
+/// Pestaña pendiente de integración con un estado vacío explícito.
+class _PendingTab extends StatelessWidget {
+  const _PendingTab({
+    required this.emptyKey,
+    required this.title,
+    required this.message,
+  });
+
+  final Key emptyKey;
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(
+              child: PropertyEmptyState(
+                key: emptyKey,
+                icon: Icons.construction_outlined,
+                title: title,
+                message: message,
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -280,4 +464,42 @@ class _ErrorView extends StatelessWidget {
       ),
     );
   }
+}
+
+bool _filled(String? value) => value != null && value.isNotEmpty;
+
+Widget _softChip(String label) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: AppColors.primary.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      label,
+      style: const TextStyle(
+        color: AppColors.primary,
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
+}
+
+Widget _accentChip(String label) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(
+      color: AppColors.secondary.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      label,
+      style: const TextStyle(
+        color: AppColors.secondary,
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
 }
