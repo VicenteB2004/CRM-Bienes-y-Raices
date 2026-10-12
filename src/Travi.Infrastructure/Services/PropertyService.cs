@@ -24,11 +24,13 @@ public class PropertyService : IPropertyService
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var search = query.Search.Trim();
-            if (long.TryParse(search, out _))
-            {
-                properties = properties.Where(p => p.Code == search);
-            }
+            var search = query.Search.Trim().ToLower();
+
+            properties = properties.Where(p =>
+                p.Code.ToLower().Contains(search) ||
+                p.Title.ToLower().Contains(search) ||
+                (p.Address != null && p.Address.ToLower().Contains(search)) ||
+                (p.City != null && p.City.ToLower().Contains(search)));
         }
 
         var totalItems = await properties.CountAsync();
