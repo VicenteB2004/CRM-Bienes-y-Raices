@@ -54,7 +54,9 @@ void main() {
     );
     final container = containerWith(repository);
 
-    await container.read(propertiesControllerProvider.notifier).search('123456');
+    await container
+        .read(propertiesControllerProvider.notifier)
+        .search('123456');
 
     expect(received, '123456');
     expect(container.read(propertiesControllerProvider).search, '123456');
@@ -62,8 +64,7 @@ void main() {
 
   test('un error de red deja el mensaje y no la lista vacía', () async {
     final repository = FakePropertiesRepository(
-      onGetProperties: (_, _) async =>
-          throw ApiException.connection('sin red'),
+      onGetProperties: (_, _) async => throw ApiException.connection('sin red'),
     );
     final container = containerWith(repository);
 
@@ -74,31 +75,72 @@ void main() {
     expect(state.isEmpty, isFalse);
   });
 
-  test('una respuesta obsoleta no sobrescribe la búsqueda más reciente', () async {
-    final slow = Completer<PropertyListPage>();
-    final fast = Completer<PropertyListPage>();
+  test(
+    'una respuesta obsoleta no sobrescribe la búsqueda más reciente',
+    () async {
+      final slow = Completer<PropertyListPage>();
+      final fast = Completer<PropertyListPage>();
 
+      final repository = FakePropertiesRepository(
+        onGetProperties: (search, _) {
+          if (search == '111') {
+            return slow.future;
+          }
+          return fast.future;
+        },
+      );
+      final container = containerWith(repository);
+      final notifier = container.read(propertiesControllerProvider.notifier);
+
+      final first = notifier.search('111');
+      final second = notifier.search('222');
+
+      fast.complete(pageOf([sampleProperty(id: 'recent', code: '222')]));
+      await second;
+
+      slow.complete(pageOf([sampleProperty(id: 'stale', code: '111')]));
+      await first;
+
+      final state = container.read(propertiesControllerProvider);
+      expect(state.properties.single.id, 'recent');
+    },
+  );
+
+  test('search reinicia la paginación a la primera página', () async {
+    final requestedPages = <int>[];
     final repository = FakePropertiesRepository(
-      onGetProperties: (search, _) {
-        if (search == '111') {
-          return slow.future;
-        }
-        return fast.future;
+      onGetProperties: (search, page) async {
+        requestedPages.add(page);
+        return pageOf([sampleProperty()]);
       },
     );
     final container = containerWith(repository);
     final notifier = container.read(propertiesControllerProvider.notifier);
 
-    final first = notifier.search('111');
-    final second = notifier.search('222');
+    await notifier.search('casa');
+    await notifier.search('urdesa');
 
-    fast.complete(pageOf([sampleProperty(id: 'recent', code: '222')]));
-    await second;
+    expect(requestedPages, [1, 1]);
+    expect(container.read(propertiesControllerProvider).page, 1);
+  });
 
-    slow.complete(pageOf([sampleProperty(id: 'stale', code: '111')]));
-    await first;
+  test('limpiar la búsqueda solicita el listado sin filtro', () async {
+    final requestedTerms = <String?>[];
+    final repository = FakePropertiesRepository(
+      onGetProperties: (search, page) async {
+        requestedTerms.add(search);
+        return pageOf([sampleProperty()]);
+      },
+    );
+    final container = containerWith(repository);
+    final notifier = container.read(propertiesControllerProvider.notifier);
 
+    await notifier.search('urdesa');
+    await notifier.search('');
+
+    expect(requestedTerms, ['urdesa', '']);
     final state = container.read(propertiesControllerProvider);
-    expect(state.properties.single.id, 'recent');
+    expect(state.search, '');
+    expect(state.page, 1);
   });
 }

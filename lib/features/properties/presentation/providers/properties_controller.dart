@@ -66,8 +66,8 @@ class PropertiesState {
 /// Controlador de la consulta de inmuebles.
 ///
 /// Representa los estados `loading`, `success`, `error` y `empty`.
-/// La búsqueda se resuelve en el backend; su comportamiento actual está
-/// limitado al código numérico exacto.
+/// La búsqueda se resuelve en el backend con coincidencias parciales
+/// por código, título, dirección y ciudad.
 class PropertiesController extends Notifier<PropertiesState> {
   @override
   PropertiesState build() => const PropertiesState();
@@ -119,11 +119,9 @@ class PropertiesController extends Notifier<PropertiesState> {
     final page = reset ? 1 : current.page + 1;
 
     try {
-      final result = await ref.read(propertiesRepositoryProvider).getProperties(
-            page: page,
-            pageSize: _pageSize,
-            search: search,
-          );
+      final result = await ref
+          .read(propertiesRepositoryProvider)
+          .getProperties(page: page, pageSize: _pageSize, search: search);
 
       // Una respuesta obsoleta no debe reemplazar resultados más recientes.
       if (requestId != _requestId) {
@@ -131,7 +129,9 @@ class PropertiesController extends Notifier<PropertiesState> {
       }
 
       state = state.copyWith(
-        properties: reset ? result.items : [...state.properties, ...result.items],
+        properties: reset
+            ? result.items
+            : [...state.properties, ...result.items],
         totalItems: result.totalItems,
         page: result.page,
         hasMore: result.hasMore,
@@ -153,12 +153,14 @@ class PropertiesController extends Notifier<PropertiesState> {
 /// Provee el [PropertiesController] de la aplicación.
 final propertiesControllerProvider =
     NotifierProvider<PropertiesController, PropertiesState>(
-  PropertiesController.new,
-);
+      PropertiesController.new,
+    );
 
 /// Detalle de un inmueble obtenido de `GET /api/properties/{id}`.
-final propertyDetailProvider =
-    FutureProvider.family<Property, String>((ref, propertyId) {
+final propertyDetailProvider = FutureProvider.family<Property, String>((
+  ref,
+  propertyId,
+) {
   return ref.watch(propertiesRepositoryProvider).getProperty(propertyId);
 });
 
