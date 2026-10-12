@@ -8,7 +8,7 @@ public class PropertyResponse
     public string Code { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public PropertyType PropertyType { get; set; }
-    public BusinessType BusinessType { get; set; }
+    public List<BusinessType> BusinessTypes { get; set; } = new();
     public PhysicalStatus PhysicalStatus { get; set; }
     public string? Country { get; set; }
     public string? Province { get; set; }

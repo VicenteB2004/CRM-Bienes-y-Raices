@@ -16,6 +16,7 @@ public class TraviDbContext : DbContext
     public DbSet<Property> Properties => Set<Property>();
     public DbSet<Feature> Features => Set<Feature>();
     public DbSet<PropertyFeature> PropertyFeatures => Set<PropertyFeature>();
+    public DbSet<PropertyBusinessType> PropertyBusinessTypes => Set<PropertyBusinessType>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -36,6 +37,14 @@ public class TraviDbContext : DbContext
             .HasOne(pf => pf.Feature)
             .WithMany(f => f.PropertyFeatures)
             .HasForeignKey(pf => pf.FeatureId);
+
+        modelBuilder.Entity<PropertyBusinessType>()
+            .HasKey(pbt => new { pbt.PropertyId, pbt.BusinessType });
+
+        modelBuilder.Entity<PropertyBusinessType>()
+            .HasOne(pbt => pbt.Property)
+            .WithMany(p => p.PropertyBusinessTypes)
+            .HasForeignKey(pbt => pbt.PropertyId);
 
         var featureData = new[]
         {

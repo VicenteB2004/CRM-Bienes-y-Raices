@@ -14,9 +14,7 @@ public class CreatePropertyRequest
     [EnumDataType(typeof(PropertyType))]
     public PropertyType? PropertyType { get; set; }
 
-    [Required]
-    [EnumDataType(typeof(BusinessType))]
-    public BusinessType? BusinessType { get; set; }
+    public List<BusinessType>? BusinessTypes { get; set; }
 
     [Required]
     [EnumDataType(typeof(PhysicalStatus))]
