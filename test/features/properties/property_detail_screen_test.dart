@@ -16,8 +16,9 @@ void main() {
     WidgetTester tester,
     FakePropertiesRepository repository, {
     String propertyId = 'p-1',
+    Size size = const Size(600, 2400),
   }) async {
-    tester.view.physicalSize = const Size(600, 2400);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -31,6 +32,22 @@ void main() {
       ),
     );
   }
+
+  Finder tab(String label) {
+    return find.descendant(
+      of: find.byType(TabBar),
+      matching: find.text(label),
+    );
+  }
+
+  const sections = <String, String>{
+    'Detalles': 'property_section_multimedia',
+    'Clientes': 'property_section_clientes',
+    'Documentos': 'property_section_documentos',
+    'Historial': 'property_section_historial',
+    'Publicaciones': 'property_section_publicaciones',
+    'Notas': 'property_section_notas',
+  };
 
   testWidgets('muestra el indicador de carga mientras obtiene el detalle', (
     tester,
@@ -47,6 +64,19 @@ void main() {
 
     completer.complete(sampleProperty());
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('muestra las seis pestañas', (tester) async {
+    final repository = FakePropertiesRepository(
+      onGetProperty: (_) async => sampleProperty(),
+    );
+
+    await pumpDetail(tester, repository);
+    await tester.pumpAndSettle();
+
+    for (final label in sections.keys) {
+      expect(tab(label), findsOneWidget, reason: label);
+    }
   });
 
   testWidgets('muestra los datos del inmueble por secciones', (tester) async {
@@ -79,6 +109,67 @@ void main() {
     expect(find.text('Piscina'), findsOneWidget);
   });
 
+  testWidgets('permite cambiar entre pestañas', (tester) async {
+    final repository = FakePropertiesRepository(
+      onGetProperty: (_) async => sampleProperty(),
+    );
+
+    await pumpDetail(tester, repository, size: const Size(1000, 2400));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('property_section_multimedia')), findsOneWidget);
+
+    await tester.tap(tab('Clientes'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('property_section_clientes')), findsOneWidget);
+    expect(find.byKey(const Key('property_section_multimedia')), findsNothing);
+
+    await tester.tap(tab('Detalles'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('property_section_multimedia')), findsOneWidget);
+  });
+
+  testWidgets('multimedia aparece en Detalles con su estado vacío', (
+    tester,
+  ) async {
+    final repository = FakePropertiesRepository(
+      onGetProperty: (_) async => sampleProperty(),
+    );
+
+    await pumpDetail(tester, repository);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Multimedia'), findsOneWidget);
+    expect(find.byKey(const Key('property_section_multimedia')), findsOneWidget);
+    expect(find.text('Sin imágenes'), findsOneWidget);
+  });
+
+  testWidgets('las cinco secciones pendientes muestran estados vacíos', (
+    tester,
+  ) async {
+    final repository = FakePropertiesRepository(
+      onGetProperty: (_) async => sampleProperty(),
+    );
+
+    await pumpDetail(tester, repository, size: const Size(1000, 2400));
+    await tester.pumpAndSettle();
+
+    const pending = <String, String>{
+      'Clientes': 'property_section_clientes',
+      'Documentos': 'property_section_documentos',
+      'Historial': 'property_section_historial',
+      'Publicaciones': 'property_section_publicaciones',
+      'Notas': 'property_section_notas',
+    };
+
+    for (final entry in pending.entries) {
+      await tester.tap(tab(entry.key));
+      await tester.pumpAndSettle();
+      expect(find.byKey(Key(entry.value)), findsOneWidget, reason: entry.key);
+      expect(find.textContaining('soporte en el backend'), findsOneWidget);
+    }
+  });
+
   testWidgets('no muestra latitud ni longitud aunque existan en el dato', (
     tester,
   ) async {
@@ -96,8 +187,12 @@ void main() {
   });
 
   testWidgets('muestra el error y permite reintentar', (tester) async {
+    var calls = 0;
     final repository = FakePropertiesRepository(
-      onGetProperty: (_) async => throw ApiException.connection('sin red'),
+      onGetProperty: (_) async {
+        calls++;
+        throw ApiException.connection('sin red');
+      },
     );
 
     await pumpDetail(tester, repository);
@@ -105,5 +200,27 @@ void main() {
 
     expect(find.textContaining('No se pudo comunicar con el servidor'), findsOneWidget);
     expect(find.text('Reintentar'), findsOneWidget);
+
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('No se pudo comunicar con el servidor'), findsOneWidget);
+    expect(calls, greaterThanOrEqualTo(2));
+  });
+
+  testWidgets('no produce desbordamientos en pantalla pequeña', (tester) async {
+    final repository = FakePropertiesRepository(
+      onGetProperty: (_) async => sampleProperty(),
+    );
+
+    await pumpDetail(tester, repository, size: const Size(360, 640));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(tab('Clientes'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
   });
 }
