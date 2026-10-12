@@ -220,7 +220,10 @@ public class PropertyTests : IDisposable
             Code = "530000",
             Title = "Casa",
             PropertyType = PropertyType.Casa,
-            BusinessType = BusinessType.Vender,
+            PropertyBusinessTypes = new List<PropertyBusinessType>
+            {
+                new() { BusinessType = BusinessType.Vender },
+            },
             PhysicalStatus = PhysicalStatus.Usado,
             CreatedAt = DateTime.UtcNow,
         };
@@ -262,7 +265,7 @@ public class PropertyTests : IDisposable
         {
             Title = "Casa en venta",
             PropertyType = PropertyType.Casa,
-            BusinessType = BusinessType.Vender,
+            BusinessTypes = new List<BusinessType> { BusinessType.Vender },
             PhysicalStatus = PhysicalStatus.Usado,
             Country = "Ecuador",
             Province = "Pichincha",
@@ -330,7 +333,7 @@ public class PropertyTests : IDisposable
         client.DefaultRequestHeaders.Authorization =
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
-        var json = "{\"title\":\"Casa\",\"propertyType\":999,\"businessType\":0,\"physicalStatus\":1}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":999,\"businessTypes\":[0],\"physicalStatus\":1}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
 
         var response = await client.PostAsync("/api/properties", content);
@@ -348,7 +351,7 @@ public class PropertyTests : IDisposable
         client.DefaultRequestHeaders.Authorization =
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
-        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":999,\"physicalStatus\":1}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessTypes\":[999],\"physicalStatus\":1}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
 
         var response = await client.PostAsync("/api/properties", content);
@@ -366,7 +369,7 @@ public class PropertyTests : IDisposable
         client.DefaultRequestHeaders.Authorization =
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
-        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":999}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":999}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
 
         var response = await client.PostAsync("/api/properties", content);
@@ -417,7 +420,7 @@ public class PropertyTests : IDisposable
         var request = BuildValidCreateRequest();
         request.Title = "Departamento Moderno";
         request.PropertyType = PropertyType.Departamento;
-        request.BusinessType = BusinessType.Alquiler;
+        request.BusinessTypes = new List<BusinessType> { BusinessType.Alquiler };
         request.PhysicalStatus = PhysicalStatus.Nuevo;
         request.Country = "Ecuador";
         request.Province = "Guayas";
@@ -439,7 +442,10 @@ public class PropertyTests : IDisposable
 
         Assert.Equal("Departamento Moderno", saved.Title);
         Assert.Equal(PropertyType.Departamento, saved.PropertyType);
-        Assert.Equal(BusinessType.Alquiler, saved.BusinessType);
+        var savedBusinessTypes = await context.PropertyBusinessTypes
+            .Where(pbt => pbt.PropertyId == saved.Id)
+            .ToListAsync();
+        Assert.Contains(savedBusinessTypes, pbt => pbt.BusinessType == BusinessType.Alquiler);
         Assert.Equal(PhysicalStatus.Nuevo, saved.PhysicalStatus);
         Assert.Equal("Ecuador", saved.Country);
         Assert.Equal("Guayas", saved.Province);
@@ -516,7 +522,8 @@ public class PropertyTests : IDisposable
         double? privateArea = null,
         double? builtArea = null,
         double? totalArea = null,
-        AreaUnit? areaUnit = null)
+        AreaUnit? areaUnit = null,
+        List<BusinessType>? businessTypes = null)
     {
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
@@ -527,7 +534,9 @@ public class PropertyTests : IDisposable
             Code = code,
             Title = "Casa",
             PropertyType = PropertyType.Casa,
-            BusinessType = BusinessType.Vender,
+            PropertyBusinessTypes = (businessTypes ?? new List<BusinessType> { BusinessType.Vender })
+                .Select(b => new PropertyBusinessType { BusinessType = b })
+                .ToList(),
             PhysicalStatus = PhysicalStatus.Usado,
             Latitude = latitude,
             Longitude = longitude,
@@ -593,7 +602,7 @@ public class PropertyTests : IDisposable
         var token = await LoginAndGetTokenAsync("prop.lat.low@example.com", "Password123!");
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"latitude\":-91}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"latitude\":-91}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         var response = await client.PostAsync("/api/properties", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -606,7 +615,7 @@ public class PropertyTests : IDisposable
         var token = await LoginAndGetTokenAsync("prop.lat.high@example.com", "Password123!");
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"latitude\":91}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"latitude\":91}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         var response = await client.PostAsync("/api/properties", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -619,7 +628,7 @@ public class PropertyTests : IDisposable
         var token = await LoginAndGetTokenAsync("prop.long.low@example.com", "Password123!");
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"longitude\":-181}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"longitude\":-181}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         var response = await client.PostAsync("/api/properties", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -632,7 +641,7 @@ public class PropertyTests : IDisposable
         var token = await LoginAndGetTokenAsync("prop.long.high@example.com", "Password123!");
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"longitude\":181}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"longitude\":181}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         var response = await client.PostAsync("/api/properties", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -759,7 +768,7 @@ public class PropertyTests : IDisposable
         var token = await LoginAndGetTokenAsync("prop.bed.neg@example.com", "Password123!");
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"bedrooms\":-1}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"bedrooms\":-1}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         var response = await client.PostAsync("/api/properties", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -772,7 +781,7 @@ public class PropertyTests : IDisposable
         var token = await LoginAndGetTokenAsync("prop.bath.neg@example.com", "Password123!");
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"bathrooms\":-2}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"bathrooms\":-2}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         var response = await client.PostAsync("/api/properties", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -785,7 +794,7 @@ public class PropertyTests : IDisposable
         var token = await LoginAndGetTokenAsync("prop.half.neg@example.com", "Password123!");
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"halfBathrooms\":-1}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"halfBathrooms\":-1}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         var response = await client.PostAsync("/api/properties", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -798,7 +807,7 @@ public class PropertyTests : IDisposable
         var token = await LoginAndGetTokenAsync("prop.gar.neg@example.com", "Password123!");
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"garages\":-1}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"garages\":-1}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         var response = await client.PostAsync("/api/properties", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -811,7 +820,7 @@ public class PropertyTests : IDisposable
         var token = await LoginAndGetTokenAsync("prop.floor.neg@example.com", "Password123!");
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"floor\":-1}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"floor\":-1}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         var response = await client.PostAsync("/api/properties", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -824,7 +833,7 @@ public class PropertyTests : IDisposable
         var token = await LoginAndGetTokenAsync("prop.parea.neg@example.com", "Password123!");
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"privateArea\":-10.5}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"privateArea\":-10.5}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         var response = await client.PostAsync("/api/properties", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -837,7 +846,7 @@ public class PropertyTests : IDisposable
         var token = await LoginAndGetTokenAsync("prop.barea.neg@example.com", "Password123!");
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"builtArea\":-1}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"builtArea\":-1}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         var response = await client.PostAsync("/api/properties", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -850,7 +859,7 @@ public class PropertyTests : IDisposable
         var token = await LoginAndGetTokenAsync("prop.tarea.neg@example.com", "Password123!");
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"totalArea\":-1}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"totalArea\":-1}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         var response = await client.PostAsync("/api/properties", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -863,7 +872,7 @@ public class PropertyTests : IDisposable
         var token = await LoginAndGetTokenAsync("prop.unit.inv@example.com", "Password123!");
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessType\":0,\"physicalStatus\":1,\"areaUnit\":5}";
+        var json = "{\"title\":\"Casa\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"areaUnit\":5}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         var response = await client.PostAsync("/api/properties", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -1103,5 +1112,153 @@ public class PropertyTests : IDisposable
         Assert.Equal(15, features.Count);
         Assert.Equal(7, features.Count(f => f.Category == FeatureCategory.Interna));
         Assert.Equal(8, features.Count(f => f.Category == FeatureCategory.Externa));
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithSingleBusinessType_ReturnsAndPersists()
+    {
+        await SeedUserAsync("prop.bus.single@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.bus.single@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        request.BusinessTypes = new List<BusinessType> { BusinessType.Alquiler };
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal(new[] { BusinessType.Alquiler }, result!.BusinessTypes);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        var saved = await context.PropertyBusinessTypes
+            .Where(pbt => pbt.PropertyId == result.Id)
+            .ToListAsync();
+        Assert.Single(saved);
+        Assert.Equal(BusinessType.Alquiler, saved[0].BusinessType);
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithMultipleBusinessTypes_ReturnsAndPersists()
+    {
+        await SeedUserAsync("prop.bus.multi@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.bus.multi@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        request.BusinessTypes = new List<BusinessType>
+        {
+            BusinessType.Vender,
+            BusinessType.Alquiler,
+            BusinessType.Permutar,
+        };
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal(3, result!.BusinessTypes.Count);
+        Assert.Contains(BusinessType.Vender, result.BusinessTypes);
+        Assert.Contains(BusinessType.Alquiler, result.BusinessTypes);
+        Assert.Contains(BusinessType.Permutar, result.BusinessTypes);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        var saved = await context.PropertyBusinessTypes
+            .Where(pbt => pbt.PropertyId == result.Id)
+            .ToListAsync();
+        Assert.Equal(3, saved.Count);
+    }
+
+    [Fact]
+    public async Task GetProperty_ReturnsBusinessTypes()
+    {
+        await SeedUserAsync("prop.bus.detail@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.bus.detail@example.com", "Password123!");
+        var property = await SeedPropertyAsync(
+            "96310",
+            businessTypes: new List<BusinessType> { BusinessType.Vender, BusinessType.Permutar });
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var response = await client.GetAsync($"/api/properties/{property.Id}");
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal(2, result!.BusinessTypes.Count);
+        Assert.Contains(BusinessType.Vender, result.BusinessTypes);
+        Assert.Contains(BusinessType.Permutar, result.BusinessTypes);
+    }
+
+    [Fact]
+    public async Task GetProperties_List_ReturnsBusinessTypes()
+    {
+        await SeedUserAsync("prop.bus.list@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.bus.list@example.com", "Password123!");
+        var property = await SeedPropertyAsync(
+            "96311",
+            businessTypes: new List<BusinessType> { BusinessType.Alquiler });
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var response = await client.GetAsync($"/api/properties?search={property.Code}&page=1&pageSize=10");
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<PagedResult<PropertyListItemResponse>>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Single(result!.Items);
+        Assert.Equal(new[] { BusinessType.Alquiler }, result.Items[0].BusinessTypes);
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithoutBusinessTypes_ReturnsBadRequestAndNoPersist()
+    {
+        await SeedUserAsync("prop.bus.none@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.bus.none@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        request.BusinessTypes = null;
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Properties.AnyAsync(p => p.Title == request.Title));
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithEmptyBusinessTypes_ReturnsBadRequestAndNoPersist()
+    {
+        await SeedUserAsync("prop.bus.empty@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.bus.empty@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        request.BusinessTypes = new List<BusinessType>();
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Properties.AnyAsync(p => p.Title == request.Title));
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithDuplicateBusinessTypes_ReturnsBadRequestAndNoPersist()
+    {
+        await SeedUserAsync("prop.bus.dup@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.bus.dup@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        request.BusinessTypes = new List<BusinessType> { BusinessType.Vender, BusinessType.Vender };
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Properties.AnyAsync(p => p.Title == request.Title));
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithInvalidBusinessTypeValue_ReturnsBadRequestAndNoPersist()
+    {
+        await SeedUserAsync("prop.bus.badvalue@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.bus.badvalue@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        request.BusinessTypes = new List<BusinessType> { (BusinessType)999 };
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Properties.AnyAsync(p => p.Title == request.Title));
     }
 }

@@ -8,7 +8,6 @@ public class Property
     public string Code { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public PropertyType PropertyType { get; set; }
-    public BusinessType BusinessType { get; set; }
     public PhysicalStatus PhysicalStatus { get; set; }
     public string? Country { get; set; }
     public string? Province { get; set; }
@@ -32,5 +31,6 @@ public class Property
     public double? TotalArea { get; set; }
     public AreaUnit? AreaUnit { get; set; }
     public ICollection<PropertyFeature> PropertyFeatures { get; set; } = new List<PropertyFeature>();
+    public ICollection<PropertyBusinessType> PropertyBusinessTypes { get; set; } = new List<PropertyBusinessType>();
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

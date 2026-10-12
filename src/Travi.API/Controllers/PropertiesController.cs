@@ -43,7 +43,7 @@ public class PropertiesController : ControllerBase
     {
         var result = await _propertyService.CreatePropertyAsync(request);
 
-        if (result.InvalidFeatures)
+        if (result.InvalidBusinessTypes || result.InvalidFeatures)
         {
             return BadRequest();
         }

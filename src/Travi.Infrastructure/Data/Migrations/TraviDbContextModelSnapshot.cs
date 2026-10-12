@@ -223,9 +223,6 @@ namespace Travi.Infrastructure.Data.Migrations
                     b.Property<double?>("BuiltArea")
                         .HasColumnType("double precision");
 
-                    b.Property<int>("BusinessType")
-                        .HasColumnType("integer");
-
                     b.Property<string>("City")
                         .HasColumnType("text");
 
@@ -296,6 +293,19 @@ namespace Travi.Infrastructure.Data.Migrations
                     b.ToTable("Properties");
                 });
 
+            modelBuilder.Entity("Travi.Domain.Entities.PropertyBusinessType", b =>
+                {
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("BusinessType")
+                        .HasColumnType("integer");
+
+                    b.HasKey("PropertyId", "BusinessType");
+
+                    b.ToTable("PropertyBusinessTypes");
+                });
+
             modelBuilder.Entity("Travi.Domain.Entities.PropertyFeature", b =>
                 {
                     b.Property<Guid>("PropertyId")
@@ -347,6 +357,17 @@ namespace Travi.Infrastructure.Data.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("Travi.Domain.Entities.PropertyBusinessType", b =>
+                {
+                    b.HasOne("Travi.Domain.Entities.Property", "Property")
+                        .WithMany("PropertyBusinessTypes")
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Property");
+                });
+
             modelBuilder.Entity("Travi.Domain.Entities.PropertyFeature", b =>
                 {
                     b.HasOne("Travi.Domain.Entities.Feature", "Feature")
@@ -373,6 +394,8 @@ namespace Travi.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("Travi.Domain.Entities.Property", b =>
                 {
+                    b.Navigation("PropertyBusinessTypes");
+
                     b.Navigation("PropertyFeatures");
                 });
 #pragma warning restore 612, 618

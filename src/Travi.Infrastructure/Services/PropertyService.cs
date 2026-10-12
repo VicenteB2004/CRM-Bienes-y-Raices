@@ -3,6 +3,7 @@ using Travi.Application.DTOs;
 using Travi.Application.DTOs.Properties;
 using Travi.Application.Interfaces;
 using Travi.Domain.Entities;
+using Travi.Domain.Enums;
 using Travi.Infrastructure.Data;
 
 namespace Travi.Infrastructure.Services;
@@ -35,6 +36,7 @@ public class PropertyService : IPropertyService
         var pageItems = await properties
             .Include(p => p.PropertyFeatures)
             .ThenInclude(pf => pf.Feature)
+            .Include(p => p.PropertyBusinessTypes)
             .OrderBy(p => p.Code)
             .ThenBy(p => p.Id)
             .Skip((query.Page - 1) * query.PageSize)
@@ -61,6 +63,7 @@ public class PropertyService : IPropertyService
             .AsNoTracking()
             .Include(p => p.PropertyFeatures)
             .ThenInclude(pf => pf.Feature)
+            .Include(p => p.PropertyBusinessTypes)
             .FirstOrDefaultAsync(p => p.Id == id);
 
         return property is null ? null : MapToResponse(property);
@@ -68,6 +71,30 @@ public class PropertyService : IPropertyService
 
     public async Task<CreatePropertyResult> CreatePropertyAsync(CreatePropertyRequest request)
     {
+        var businessTypes = request.BusinessTypes?.Distinct().ToList();
+
+        if (businessTypes is null || businessTypes.Count == 0)
+        {
+            return new CreatePropertyResult { InvalidBusinessTypes = true };
+        }
+
+        if (request.BusinessTypes!.Count != businessTypes.Count)
+        {
+            return new CreatePropertyResult { InvalidBusinessTypes = true };
+        }
+
+        var allowedBusinessTypes = new List<BusinessType>
+        {
+            BusinessType.Vender,
+            BusinessType.Alquiler,
+            BusinessType.Permutar,
+        };
+
+        if (businessTypes.Any(b => !allowedBusinessTypes.Contains(b)))
+        {
+            return new CreatePropertyResult { InvalidBusinessTypes = true };
+        }
+
         var featureIds = request.FeatureIds?.Distinct().ToList() ?? new List<Guid>();
 
         if (request.FeatureIds is not null && featureIds.Count != request.FeatureIds.Count)
@@ -94,7 +121,6 @@ public class PropertyService : IPropertyService
             Code = await GenerateUniqueCodeAsync(),
             Title = request.Title.Trim(),
             PropertyType = request.PropertyType!.Value,
-            BusinessType = request.BusinessType!.Value,
             PhysicalStatus = request.PhysicalStatus!.Value,
             Country = request.Country?.Trim(),
             Province = request.Province?.Trim(),
@@ -118,6 +144,15 @@ public class PropertyService : IPropertyService
             AreaUnit = request.AreaUnit,
             CreatedAt = DateTime.UtcNow,
         };
+
+        foreach (var businessType in businessTypes)
+        {
+            property.PropertyBusinessTypes.Add(new PropertyBusinessType
+            {
+                PropertyId = property.Id,
+                BusinessType = businessType,
+            });
+        }
 
         foreach (var feature in features)
         {
@@ -143,7 +178,7 @@ public class PropertyService : IPropertyService
             Code = property.Code,
             Title = property.Title,
             PropertyType = property.PropertyType,
-            BusinessType = property.BusinessType,
+            BusinessTypes = MapBusinessTypes(property),
             PhysicalStatus = property.PhysicalStatus,
             Country = property.Country,
             Province = property.Province,
@@ -178,7 +213,7 @@ public class PropertyService : IPropertyService
             Code = property.Code,
             Title = property.Title,
             PropertyType = property.PropertyType,
-            BusinessType = property.BusinessType,
+            BusinessTypes = MapBusinessTypes(property),
             PhysicalStatus = property.PhysicalStatus,
             Country = property.Country,
             Province = property.Province,
@@ -203,6 +238,14 @@ public class PropertyService : IPropertyService
             Features = MapFeatures(property),
             CreatedAt = property.CreatedAt,
         };
+    }
+
+    private static List<BusinessType> MapBusinessTypes(Property property)
+    {
+        return property.PropertyBusinessTypes
+            .Select(pbt => pbt.BusinessType)
+            .OrderBy(b => b)
+            .ToList();
     }
 
     private static List<FeatureResponse> MapFeatures(Property property)
