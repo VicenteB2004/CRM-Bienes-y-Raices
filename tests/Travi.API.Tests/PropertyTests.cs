@@ -523,7 +523,9 @@ public class PropertyTests : IDisposable
         double? builtArea = null,
         double? totalArea = null,
         AreaUnit? areaUnit = null,
-        List<BusinessType>? businessTypes = null)
+        List<BusinessType>? businessTypes = null,
+        PropertyAvailability availability = PropertyAvailability.Disponible,
+        PropertyLabel label = PropertyLabel.Ninguno)
     {
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
@@ -534,6 +536,8 @@ public class PropertyTests : IDisposable
             Code = code,
             Title = "Casa",
             PropertyType = PropertyType.Casa,
+            Availability = availability,
+            Label = label,
             PropertyBusinessTypes = (businessTypes ?? new List<BusinessType> { BusinessType.Vender })
                 .Select(b => new PropertyBusinessType { BusinessType = b })
                 .ToList(),
@@ -1260,5 +1264,196 @@ public class PropertyTests : IDisposable
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
         Assert.False(await context.Properties.AnyAsync(p => p.Title == request.Title));
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithAvailabilityAndLabel_ReturnsAndPersists()
+    {
+        await SeedUserAsync("prop.avail.ok@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.avail.ok@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa Etiquetada\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"availability\":\"Alquilado\",\"label\":\"Reservado\"}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("\"availability\":\"Alquilado\"", body);
+        Assert.Contains("\"label\":\"Reservado\"", body);
+
+        var result = JsonSerializer.Deserialize<PropertyResponse>(body, JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal(PropertyAvailability.Alquilado, result!.Availability);
+        Assert.Equal(PropertyLabel.Reservado, result.Label);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        var saved = await context.Properties.SingleAsync(p => p.Id == result.Id);
+        Assert.Equal(PropertyAvailability.Alquilado, saved.Availability);
+        Assert.Equal(PropertyLabel.Reservado, saved.Label);
+    }
+
+    [Fact]
+    public async Task CreateProperty_WithoutAvailabilityAndLabel_UsesDefaults()
+    {
+        await SeedUserAsync("prop.avail.default@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.avail.default@example.com", "Password123!");
+        var request = BuildValidCreateRequest();
+        request.Availability = null;
+        request.Label = null;
+        var response = await PostPropertyAsync(request, token);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal(PropertyAvailability.Disponible, result!.Availability);
+        Assert.Equal(PropertyLabel.Ninguno, result.Label);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        var saved = await context.Properties.SingleAsync(p => p.Id == result.Id);
+        Assert.Equal(PropertyAvailability.Disponible, saved.Availability);
+        Assert.Equal(PropertyLabel.Ninguno, saved.Label);
+    }
+
+    [Fact]
+    public async Task CreateProperty_InvalidAvailabilityNumeric_ReturnsBadRequestAndNoPersist()
+    {
+        await SeedUserAsync("prop.avail.badnum@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.avail.badnum@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa Bad Num\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"availability\":999}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Properties.AnyAsync(p => p.Title == "Casa Bad Num"));
+    }
+
+    [Fact]
+    public async Task CreateProperty_UnknownAvailabilityText_ReturnsBadRequestAndNoPersist()
+    {
+        await SeedUserAsync("prop.avail.badtext@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.avail.badtext@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa Bad Text\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"availability\":\"Ocupado\"}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Properties.AnyAsync(p => p.Title == "Casa Bad Text"));
+    }
+
+    [Fact]
+    public async Task CreateProperty_InvalidLabelNumeric_ReturnsBadRequestAndNoPersist()
+    {
+        await SeedUserAsync("prop.label.badnum@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.label.badnum@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa Label Bad Num\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"label\":999}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Properties.AnyAsync(p => p.Title == "Casa Label Bad Num"));
+    }
+
+    [Fact]
+    public async Task CreateProperty_UnknownLabelText_ReturnsBadRequestAndNoPersist()
+    {
+        await SeedUserAsync("prop.label.badtext@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.label.badtext@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa Label Bad Text\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"label\":\"Invalida\"}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Properties.AnyAsync(p => p.Title == "Casa Label Bad Text"));
+    }
+
+    [Fact]
+    public async Task CreateProperty_AvailabilityNumericZero_ReturnsBadRequestAndNoPersist()
+    {
+        await SeedUserAsync("prop.avail.zero@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.avail.zero@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa Avail Zero\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"availability\":0}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Properties.AnyAsync(p => p.Title == "Casa Avail Zero"));
+    }
+
+    [Fact]
+    public async Task CreateProperty_LabelNumericZero_ReturnsBadRequestAndNoPersist()
+    {
+        await SeedUserAsync("prop.label.zero@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.label.zero@example.com", "Password123!");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var json = "{\"title\":\"Casa Label Zero\",\"propertyType\":0,\"businessTypes\":[0],\"physicalStatus\":1,\"label\":0}";
+        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/properties", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Properties.AnyAsync(p => p.Title == "Casa Label Zero"));
+    }
+
+    [Fact]
+    public async Task GetProperty_ReturnsAvailabilityAndLabel()
+    {
+        await SeedUserAsync("prop.avail.detail@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.avail.detail@example.com", "Password123!");
+        var property = await SeedPropertyAsync(
+            "96410",
+            availability: PropertyAvailability.Vendido,
+            label: PropertyLabel.Vendido);
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var response = await client.GetAsync($"/api/properties/{property.Id}");
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<PropertyResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal(PropertyAvailability.Vendido, result!.Availability);
+        Assert.Equal(PropertyLabel.Vendido, result.Label);
+    }
+
+    [Fact]
+    public async Task GetProperties_List_ReturnsAvailabilityAndLabel()
+    {
+        await SeedUserAsync("prop.avail.list@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.avail.list@example.com", "Password123!");
+        var property = await SeedPropertyAsync(
+            "96411",
+            availability: PropertyAvailability.Alquilado,
+            label: PropertyLabel.Alquilado);
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var response = await client.GetAsync($"/api/properties?search={property.Code}&page=1&pageSize=10");
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<PagedResult<PropertyListItemResponse>>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Single(result!.Items);
+        Assert.Equal(PropertyAvailability.Alquilado, result.Items[0].Availability);
+        Assert.Equal(PropertyLabel.Alquilado, result.Items[0].Label);
     }
 }

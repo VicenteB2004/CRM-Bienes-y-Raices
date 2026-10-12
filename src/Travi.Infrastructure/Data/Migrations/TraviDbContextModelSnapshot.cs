@@ -214,6 +214,9 @@ namespace Travi.Infrastructure.Data.Migrations
                     b.Property<int?>("AreaUnit")
                         .HasColumnType("integer");
 
+                    b.Property<int>("Availability")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("Bathrooms")
                         .HasColumnType("integer");
 
@@ -243,6 +246,9 @@ namespace Travi.Infrastructure.Data.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int?>("HalfBathrooms")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Label")
                         .HasColumnType("integer");
 
                     b.Property<double?>("Latitude")

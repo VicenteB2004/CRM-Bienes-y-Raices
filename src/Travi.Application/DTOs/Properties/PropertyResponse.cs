@@ -9,6 +9,8 @@ public class PropertyResponse
     public string Title { get; set; } = string.Empty;
     public PropertyType PropertyType { get; set; }
     public List<BusinessType> BusinessTypes { get; set; } = new();
+    public PropertyAvailability Availability { get; set; }
+    public PropertyLabel Label { get; set; }
     public PhysicalStatus PhysicalStatus { get; set; }
     public string? Country { get; set; }
     public string? Province { get; set; }

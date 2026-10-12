@@ -8,6 +8,8 @@ public class Property
     public string Code { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public PropertyType PropertyType { get; set; }
+    public PropertyAvailability Availability { get; set; } = PropertyAvailability.Disponible;
+    public PropertyLabel Label { get; set; } = PropertyLabel.Ninguno;
     public PhysicalStatus PhysicalStatus { get; set; }
     public string? Country { get; set; }
     public string? Province { get; set; }
