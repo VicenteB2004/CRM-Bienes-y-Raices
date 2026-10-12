@@ -16,8 +16,9 @@ class PropertiesRepository {
 
   /// Consulta paginada de inmuebles.
   ///
-  /// El parámetro `search` se resuelve en el backend; su comportamiento
-  /// actual está limitado al código numérico exacto.
+  /// El parámetro `search` se resuelve en el backend con coincidencias
+  /// parciales e insensibles a mayúsculas por código, título, dirección
+  /// y ciudad.
   Future<PropertyListPage> getProperties({
     String? search,
     int page = 1,
@@ -78,7 +79,9 @@ class PropertiesRepository {
     try {
       return PropertyListPage.fromJson(response);
     } on FormatException {
-      throw ApiException.invalidResponse('La respuesta de inmuebles no fue válida.');
+      throw ApiException.invalidResponse(
+        'La respuesta de inmuebles no fue válida.',
+      );
     }
   }
 }

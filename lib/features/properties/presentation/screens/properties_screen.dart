@@ -134,7 +134,7 @@ class _PropertiesScreenState extends ConsumerState<PropertiesScreen> {
         onChanged: _onSearchChanged,
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
-          hintText: 'Buscar por código',
+          hintText: 'Buscar por código, título o ubicación',
           prefixIcon: const Icon(Icons.search),
           suffixIcon: _searchController.text.isEmpty
               ? null
@@ -214,9 +214,7 @@ class _LoadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: CircularProgressIndicator(),
-    );
+    return const Center(child: CircularProgressIndicator());
   }
 }
 
@@ -259,10 +257,7 @@ class _ErrorView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: onRetry,
-              child: const Text('Reintentar'),
-            ),
+            FilledButton(onPressed: onRetry, child: const Text('Reintentar')),
           ],
         ),
       ),
@@ -299,7 +294,7 @@ class _EmptyResultsView extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Prueba con otro código.',
+              'Prueba con otro código, título o ubicación.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.textSecondary,
@@ -371,9 +366,7 @@ class _AddPropertyButton extends StatelessWidget {
         disabledForegroundColor: Colors.white,
         minimumSize: const Size(48, 48),
         padding: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       child: Semantics(
         button: true,
@@ -402,10 +395,7 @@ class _SortMenu extends StatelessWidget {
       initialValue: 'Relevancia',
       onSelected: (value) {},
       itemBuilder: (context) => const [
-        PopupMenuItem(
-          value: 'Relevancia',
-          child: Text('Relevancia'),
-        ),
+        PopupMenuItem(value: 'Relevancia', child: Text('Relevancia')),
       ],
       child: Row(
         mainAxisSize: MainAxisSize.min,

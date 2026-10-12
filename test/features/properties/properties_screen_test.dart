@@ -6,9 +6,12 @@ import 'package:travi_crm_mobile/app/router/app_router.dart';
 import 'package:travi_crm_mobile/app/shell/app_shell.dart';
 import 'package:travi_crm_mobile/app/theme/app_colors.dart';
 import 'package:travi_crm_mobile/features/properties/data/models/property.dart';
+import 'package:travi_crm_mobile/features/properties/data/properties_repository.dart';
 import 'package:travi_crm_mobile/features/properties/presentation/screens/properties_screen.dart';
 import 'package:travi_crm_mobile/features/properties/presentation/widgets/property_card.dart';
 import 'package:travi_crm_mobile/features/properties/presentation/providers/properties_controller.dart';
+
+import 'properties_test_support.dart';
 
 void main() {
   final testProperties = [
@@ -78,9 +81,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
-          home: PropertiesScreen(),
-        ),
+        child: const MaterialApp(home: PropertiesScreen()),
       ),
     );
     if (settle) {
@@ -121,9 +122,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp.router(
-          routerConfig: AppRouter.router,
-        ),
+        child: MaterialApp.router(routerConfig: AppRouter.router),
       ),
     );
     if (settle) {
@@ -151,51 +150,59 @@ void main() {
       expect(find.text('Inmuebles'), findsWidgets);
       expect(find.text('Cartera comercial de propiedades'), findsOneWidget);
       expect(find.byKey(const Key('properties_search_field')), findsOneWidget);
+      final searchField = tester.widget<TextField>(
+        find.byKey(const Key('properties_search_field')),
+      );
+      expect(
+        searchField.decoration?.hintText,
+        'Buscar por código, título o ubicación',
+      );
       expect(find.byKey(const Key('properties_add_button')), findsOneWidget);
       expect(find.byKey(const Key('properties_filter_button')), findsOneWidget);
       expect(find.byKey(const Key('properties_sort_button')), findsOneWidget);
       expect(find.byType(PropertyCard), findsAtLeastNWidgets(1));
     });
 
-    testWidgets('el selector visual muestra Lista activa y Mapa deshabilitado', (
-      tester,
-    ) async {
-      await pumpPropertiesDirect(tester);
-      await tester.pumpAndSettle();
+    testWidgets(
+      'el selector visual muestra Lista activa y Mapa deshabilitado',
+      (tester) async {
+        await pumpPropertiesDirect(tester);
+        await tester.pumpAndSettle();
 
-      final selector = tester.widget<SegmentedButton<Object?>>(
-        find.byKey(const Key('properties_view_selector')),
-      );
-      final segments = selector.segments;
+        final selector = tester.widget<SegmentedButton<Object?>>(
+          find.byKey(const Key('properties_view_selector')),
+        );
+        final segments = selector.segments;
 
-      List<String?> labelsOf(ButtonSegment<Object?> segment) => [
-            (segment.label as Text?)?.data,
-            (segment.icon as Icon?)?.icon == null
-                ? null
-                : (segment.icon as Icon).icon.toString(),
-          ];
+        List<String?> labelsOf(ButtonSegment<Object?> segment) => [
+          (segment.label as Text?)?.data,
+          (segment.icon as Icon?)?.icon == null
+              ? null
+              : (segment.icon as Icon).icon.toString(),
+        ];
 
-      expect(selector.selected, hasLength(1));
-      expect(
-        segments.where((segment) => labelsOf(segment).contains('Lista')),
-        hasLength(1),
-      );
-      expect(
-        segments.where((segment) => labelsOf(segment).contains('Mapa')),
-        hasLength(1),
-      );
+        expect(selector.selected, hasLength(1));
+        expect(
+          segments.where((segment) => labelsOf(segment).contains('Lista')),
+          hasLength(1),
+        );
+        expect(
+          segments.where((segment) => labelsOf(segment).contains('Mapa')),
+          hasLength(1),
+        );
 
-      final lista = segments.firstWhere(
-        (segment) => labelsOf(segment).contains('Lista'),
-      );
-      final mapa = segments.firstWhere(
-        (segment) => labelsOf(segment).contains('Mapa'),
-      );
+        final lista = segments.firstWhere(
+          (segment) => labelsOf(segment).contains('Lista'),
+        );
+        final mapa = segments.firstWhere(
+          (segment) => labelsOf(segment).contains('Mapa'),
+        );
 
-      expect(lista.enabled, isTrue);
-      expect(mapa.enabled, isFalse);
-      expect(selector.selected, contains(lista.value));
-    });
+        expect(lista.enabled, isTrue);
+        expect(mapa.enabled, isFalse);
+        expect(selector.selected, contains(lista.value));
+      },
+    );
 
     testWidgets('el botón de agregar está activo y filtros deshabilitado', (
       tester,
@@ -220,10 +227,7 @@ void main() {
       await pumpPropertiesDirect(tester);
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Mostrando 2 inmuebles'),
-        findsOneWidget,
-      );
+      expect(find.text('Mostrando 2 inmuebles'), findsOneWidget);
     });
 
     testWidgets('el ordenamiento permanece deshabilitado', (tester) async {
@@ -259,9 +263,7 @@ void main() {
       expect(searchField.controller?.text, 'trv-7310');
     });
 
-    testWidgets('limpiar la búsqueda limpia el campo', (
-      tester,
-    ) async {
+    testWidgets('limpiar la búsqueda limpia el campo', (tester) async {
       await pumpPropertiesDirect(tester);
       await tester.pumpAndSettle();
 
@@ -309,6 +311,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No se encontraron inmuebles'), findsOneWidget);
+      expect(
+        find.text('Prueba con otro código, título o ubicación.'),
+        findsOneWidget,
+      );
       expect(find.text('Mostrando 0 inmuebles'), findsOneWidget);
       expect(find.byType(PropertyCard), findsNothing);
     });
@@ -346,6 +352,49 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('properties_list')), findsOneWidget);
+    });
+
+    testWidgets('la búsqueda espera el debounce antes de consultar', (
+      tester,
+    ) async {
+      final repository = FakePropertiesRepository(
+        onGetProperties: (search, page) async {
+          return const PropertyListPage(
+            items: [],
+            page: 1,
+            pageSize: 10,
+            totalItems: 0,
+            totalPages: 0,
+          );
+        },
+      );
+
+      final container = ProviderContainer(
+        overrides: [propertiesRepositoryProvider.overrideWithValue(repository)],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: PropertiesScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final afterLoad = repository.getPropertiesCalls;
+      expect(afterLoad, 1);
+
+      await tester.enterText(
+        find.byKey(const Key('properties_search_field')),
+        'casa',
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(repository.getPropertiesCalls, afterLoad);
+
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(repository.getPropertiesCalls, afterLoad + 1);
     });
   });
 
