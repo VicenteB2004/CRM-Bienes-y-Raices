@@ -136,24 +136,170 @@ public class PropertyTests : IDisposable
     }
 
     [Fact]
-    public async Task GetProperties_NonNumericSearch_DoesNotFilterByCode()
+    public async Task GetProperties_SearchByPartialCode_ReturnsProperty()
     {
-        await SeedUserAsync("prop.nonnumeric@example.com", "Password123!");
-        var token = await LoginAndGetTokenAsync("prop.nonnumeric@example.com", "Password123!");
+        await SeedUserAsync("prop.partialcode@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.partialcode@example.com", "Password123!");
 
-        await SeedPropertyAsync("500001");
+        var matching = await SeedPropertyAsync("987654");
+        await SeedPropertyAsync("111111");
 
-        var httpClientNonNum = _factory.CreateClient();
-        httpClientNonNum.DefaultRequestHeaders.Authorization =
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        var response = await httpClientNonNum.GetAsync("/api/properties?search=abc&page=1&pageSize=10");
+        var result = await SearchPropertiesAsync("7654", token);
 
+        Assert.Single(result.Items);
+        Assert.Equal(matching.Id, result.Items[0].Id);
+        Assert.Equal(1, result.TotalItems);
+    }
+
+    [Fact]
+    public async Task GetProperties_SearchByTitle_ReturnsProperty()
+    {
+        await SeedUserAsync("prop.search.title@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.search.title@example.com", "Password123!");
+
+        var matching = await SeedPropertyAsync("770001", title: "Casa de Playa");
+        await SeedPropertyAsync("770002", title: "Oficina Central");
+
+        var result = await SearchPropertiesAsync("playa", token);
+
+        Assert.Single(result.Items);
+        Assert.Equal(matching.Id, result.Items[0].Id);
+    }
+
+    [Fact]
+    public async Task GetProperties_SearchByAddress_ReturnsProperty()
+    {
+        await SeedUserAsync("prop.search.address@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.search.address@example.com", "Password123!");
+
+        var matching = await SeedPropertyAsync("770011", address: "Av. Urdesa 123");
+        await SeedPropertyAsync("770012", address: "Calle Falsa 456");
+
+        var result = await SearchPropertiesAsync("urdesa", token);
+
+        Assert.Single(result.Items);
+        Assert.Equal(matching.Id, result.Items[0].Id);
+    }
+
+    [Fact]
+    public async Task GetProperties_SearchByCity_ReturnsProperty()
+    {
+        await SeedUserAsync("prop.search.city@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.search.city@example.com", "Password123!");
+
+        var matching = await SeedPropertyAsync("770021", city: "Guayaquil");
+        await SeedPropertyAsync("770022", city: "Quito");
+
+        var result = await SearchPropertiesAsync("guayaquil", token);
+
+        Assert.Single(result.Items);
+        Assert.Equal(matching.Id, result.Items[0].Id);
+    }
+
+    [Fact]
+    public async Task GetProperties_SearchIsCaseInsensitive()
+    {
+        await SeedUserAsync("prop.search.case@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.search.case@example.com", "Password123!");
+
+        var matching = await SeedPropertyAsync("770031", title: "Departamento Moderno");
+
+        var result = await SearchPropertiesAsync("DEPARTAMENTO", token);
+
+        Assert.Single(result.Items);
+        Assert.Equal(matching.Id, result.Items[0].Id);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task GetProperties_SearchBlank_DoesNotFilter(string? search)
+    {
+        await SeedUserAsync("prop.search.blank@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.search.blank@example.com", "Password123!");
+
+        await SeedPropertyAsync("770041", title: "Casa Uno");
+        await SeedPropertyAsync("770042", title: "Casa Dos");
+
+        var response = await GetPropertiesWithSearchAsync(search, token);
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<PagedResult<PropertyListItemResponse>>(JsonOptions);
 
         Assert.NotNull(result);
-        Assert.Contains(result!.Items, item => item.Code == "500001");
+        Assert.Equal(2, result!.TotalItems);
+        Assert.Equal(2, result.Items.Count);
     }
+
+    [Fact]
+    public async Task GetProperties_Search_TotalItemsCountsOnlyMatches()
+    {
+        await SeedUserAsync("prop.search.total@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.search.total@example.com", "Password123!");
+
+        await SeedPropertyAsync("770051", title: "Residencial Norte");
+        await SeedPropertyAsync("770052", title: "Residencial Sur");
+        await SeedPropertyAsync("770053", title: "Residencial Este");
+        await SeedPropertyAsync("770054", title: "Oficina Central");
+
+        var result = await SearchPropertiesAsync("residencial", token);
+
+        Assert.Equal(3, result.TotalItems);
+        Assert.Equal(3, result.Items.Count);
+    }
+
+    [Fact]
+    public async Task GetProperties_Search_PaginationAppliesToFilteredResults()
+    {
+        await SeedUserAsync("prop.search.paging@example.com", "Password123!");
+        var token = await LoginAndGetTokenAsync("prop.search.paging@example.com", "Password123!");
+
+        await SeedPropertyAsync("770061", title: "Residencial Uno");
+        await SeedPropertyAsync("770062", title: "Residencial Dos");
+        await SeedPropertyAsync("770063", title: "Residencial Tres");
+        await SeedPropertyAsync("770064", title: "Oficina Central");
+
+        var firstPage = await SearchPropertiesAsync("residencial", token, page: 1, pageSize: 2);
+        Assert.Equal(3, firstPage.TotalItems);
+        Assert.Equal(2, firstPage.Items.Count);
+        Assert.Equal(1, firstPage.Page);
+        Assert.Equal(2, firstPage.PageSize);
+
+        var secondPage = await SearchPropertiesAsync("residencial", token, page: 2, pageSize: 2);
+        Assert.Equal(3, secondPage.TotalItems);
+        Assert.Single(secondPage.Items);
+    }
+
+    private async Task<PagedResult<PropertyListItemResponse>> SearchPropertiesAsync(
+        string search,
+        string token,
+        int page = 1,
+        int pageSize = 10)
+    {
+        var response = await GetPropertiesWithSearchAsync(search, token, page, pageSize);
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<PagedResult<PropertyListItemResponse>>(JsonOptions);
+        Assert.NotNull(result);
+        return result!;
+    }
+
+    private async Task<HttpResponseMessage> GetPropertiesWithSearchAsync(
+        string? search,
+        string token,
+        int page = 1,
+        int pageSize = 10)
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var query = $"/api/properties?page={page}&pageSize={pageSize}";
+        if (search is not null)
+        {
+            query += $"&search={Uri.EscapeDataString(search)}";
+        }
+        return await client.GetAsync(query);
+    }
+
     [Fact]
     public async Task GetProperty_Authenticated_ReturnsOk()
     {
@@ -525,7 +671,10 @@ public class PropertyTests : IDisposable
         AreaUnit? areaUnit = null,
         List<BusinessType>? businessTypes = null,
         PropertyAvailability availability = PropertyAvailability.Disponible,
-        PropertyLabel label = PropertyLabel.Ninguno)
+        PropertyLabel label = PropertyLabel.Ninguno,
+        string title = "Casa",
+        string? address = null,
+        string? city = null)
     {
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
@@ -534,7 +683,7 @@ public class PropertyTests : IDisposable
         {
             Id = Guid.NewGuid(),
             Code = code,
-            Title = "Casa",
+            Title = title,
             PropertyType = PropertyType.Casa,
             Availability = availability,
             Label = label,
@@ -544,6 +693,8 @@ public class PropertyTests : IDisposable
             PhysicalStatus = PhysicalStatus.Usado,
             Latitude = latitude,
             Longitude = longitude,
+            Address = address,
+            City = city,
             OfficialIdentifier = officialIdentifier,
             YearBuilt = yearBuilt,
             Bedrooms = bedrooms,
