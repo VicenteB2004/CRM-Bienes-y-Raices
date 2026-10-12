@@ -16,6 +16,12 @@ public class CreatePropertyRequest
 
     public List<BusinessType>? BusinessTypes { get; set; }
 
+    [EnumDataType(typeof(PropertyAvailability))]
+    public PropertyAvailability? Availability { get; set; }
+
+    [EnumDataType(typeof(PropertyLabel))]
+    public PropertyLabel? Label { get; set; }
+
     [Required]
     [EnumDataType(typeof(PhysicalStatus))]
     public PhysicalStatus? PhysicalStatus { get; set; }

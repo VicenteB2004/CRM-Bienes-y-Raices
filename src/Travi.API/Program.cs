@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Travi.Application.Interfaces;
+using Travi.API.Json;
+using Travi.Domain.Enums;
 using Travi.Infrastructure.Data;
 using Travi.Infrastructure.Security;
 using Travi.Infrastructure.Services;
@@ -16,6 +18,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
+        options.JsonSerializerOptions.Converters.Add(new TextOnlyEnumConverter<PropertyAvailability>());
+        options.JsonSerializerOptions.Converters.Add(new TextOnlyEnumConverter<PropertyLabel>());
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 
