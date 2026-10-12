@@ -2,44 +2,45 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../data/models/property.dart';
-import '../utils/property_formatters.dart';
-import 'property_photo_carousel.dart';
 
 /// Tarjeta de un inmueble en la vista de lista.
 ///
-/// Muestra únicamente información resumida: fotografías, datos
-/// comerciales, estado de difusión, ubicación, encargado y características.
-/// No navega a ninguna pantalla de detalle: el botón `Ver detalles →`
-/// es solo visual en este Issue.
+/// Muestra únicamente información respaldada por la API: título, código,
+/// tipo de inmueble, ubicación, características físicas, características
+/// adicionales, tipos de negocio y estado/etiqueta. Al pulsarla abre el
+/// detalle del inmueble mediante [onTap].
 class PropertyCard extends StatelessWidget {
-  const PropertyCard({super.key, required this.property});
+  const PropertyCard({super.key, required this.property, this.onTap});
 
   final Property property;
+
+  /// Acción al pulsar la tarjeta. Cuando es `null`, la tarjeta no es
+  /// interactiva.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final borderRadius = BorderRadius.circular(16);
 
-    return DecoratedBox(
-      key: Key('property_card_${property.id}'),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-            child: PropertyPhotoCarousel(photos: property.photos),
-          ),
-          Padding(
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        key: Key('property_card_${property.id}'),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: borderRadius,
+          border: Border.all(color: AppColors.border),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: borderRadius,
+          child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _DiffusionBadge(status: property.diffusionStatus),
+                _buildHeader(theme),
                 const SizedBox(height: 8),
                 Text(
                   property.title,
@@ -50,53 +51,50 @@ class PropertyCard extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        PropertyFormatters.price(property),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      PropertyFormatters.code(property.code),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 4),
                 Text(
-                  property.shortDescription,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  'Cód: ${property.code}',
+                  style: theme.textTheme.bodySmall?.copyWith(
                     color: AppColors.textSecondary,
-                    height: 1.35,
                   ),
                 ),
-                const SizedBox(height: 12),
-                _LocationLine(label: property.locationLabel, theme: theme),
-                const SizedBox(height: 12),
-                _AdvisorRow(property: property, theme: theme),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final feature in PropertyFormatters.features(property))
-                      _FeatureBadge(label: feature),
-                  ],
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
+                if (property.propertyType != null ||
+                    property.availability != null ||
+                    property.physicalStatus != null ||
+                    property.label != null) ...[
+                  _buildBadgesRow(theme),
+                  const SizedBox(height: 8),
+                ],
+                if (property.locationLabel.isNotEmpty) ...[
+                  _LocationLine(label: property.locationLabel, theme: theme),
+                  const SizedBox(height: 12),
+                ],
+                if (property.physicalFeatureBadges.isNotEmpty ||
+                    property.additionalFeatureBadges.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final feature in property.physicalFeatureBadges)
+                        _FeatureBadge(label: feature),
+                      for (final feature in property.additionalFeatureBadges)
+                        _FeatureBadge(label: feature),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (property.businessTypeBadges.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final type in property.businessTypeBadges)
+                        _BusinessTypeBadge(label: type),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Text(
                   'Ver detalles →',
                   style: theme.textTheme.labelLarge?.copyWith(
@@ -107,52 +105,182 @@ class PropertyCard extends StatelessWidget {
               ],
             ),
           ),
-        ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(ThemeData theme) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _TypeBadge(label: property.propertyType ?? 'Inmueble'),
+        if (property.availability != null)
+          _AvailabilityBadge(label: property.availability!),
+      ],
+    );
+  }
+
+  Widget _buildBadgesRow(ThemeData theme) {
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        if (property.physicalStatus != null)
+          _StatusBadge(label: property.physicalStatus!),
+        if (property.label != null)
+          _LabelBadge(label: property.label!),
+      ],
+    );
+  }
+}
+
+/// Badge del tipo de inmueble.
+class _TypeBadge extends StatelessWidget {
+  const _TypeBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: AppColors.primary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
     );
   }
 }
 
-/// Etiqueta del estado de difusión en portales.
-class _DiffusionBadge extends StatelessWidget {
-  const _DiffusionBadge({required this.status});
+/// Badge de disponibilidad (venta/alquiler).
+class _AvailabilityBadge extends StatelessWidget {
+  const _AvailabilityBadge({required this.label});
 
-  final PropertyDiffusionStatus status;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final active = status == PropertyDiffusionStatus.activo;
-    final color = active ? AppColors.tertiary : AppColors.textSecondary;
-
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: AppColors.tertiary.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                active ? 'Activo en portales' : 'Inactivo para difusión',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: AppColors.tertiary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Badge de estado físico.
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.textSecondary.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Badge de etiqueta personalizada.
+class _LabelBadge extends StatelessWidget {
+  const _LabelBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.secondary.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: AppColors.secondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Badge de tipo de negocio.
+class _BusinessTypeBadge extends StatelessWidget {
+  const _BusinessTypeBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.20)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: AppColors.primary,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -186,123 +314,7 @@ class _LocationLine extends StatelessWidget {
   }
 }
 
-/// Encargado del inmueble con acciones visuales de contacto.
-class _AdvisorRow extends StatelessWidget {
-  const _AdvisorRow({required this.property, required this.theme});
-
-  final Property property;
-  final ThemeData theme;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        _AdvisorAvatar(name: property.advisorName),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                property.advisorName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Text(
-                'Encargado',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const _ContactAction(icon: Icons.call_outlined, label: 'Llamar'),
-        const SizedBox(width: 8),
-        const _ContactAction(
-          icon: Icons.chat_bubble_outline,
-          label: 'Chat',
-        ),
-      ],
-    );
-  }
-}
-
-/// Avatar del encargado construido con sus iniciales.
-class _AdvisorAvatar extends StatelessWidget {
-  const _AdvisorAvatar({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 36,
-      height: 36,
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: AppColors.primary,
-        shape: BoxShape.circle,
-      ),
-      child: Text(
-        _initials(name),
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-
-  static String _initials(String value) {
-    final words = value
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .toList();
-    if (words.isEmpty) {
-      return '?';
-    }
-    if (words.length == 1) {
-      return words.first.substring(0, 1).toUpperCase();
-    }
-    return (words[0].substring(0, 1) + words[1].substring(0, 1)).toUpperCase();
-  }
-}
-
-/// Acción visual de contacto con el encargado.
-///
-/// No ejecuta llamadas ni chats: esa funcionalidad no pertenece a este
-/// Issue.
-class _ContactAction extends StatelessWidget {
-  const _ContactAction({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: label,
-      child: Container(
-        width: 34,
-        height: 34,
-        decoration: BoxDecoration(
-          color: AppColors.secondary.withValues(alpha: 0.10),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(icon, size: 18, color: AppColors.secondary),
-      ),
-    );
-  }
-}
-
-/// Badge de característica (habitaciones, baños, garaje o superficie).
+/// Badge de característica física (habitaciones, baños, garaje, superficie, piso).
 class _FeatureBadge extends StatelessWidget {
   const _FeatureBadge({required this.label});
 
@@ -319,6 +331,8 @@ class _FeatureBadge extends StatelessWidget {
       ),
       child: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: theme.textTheme.labelSmall?.copyWith(
           color: AppColors.primary,
           fontWeight: FontWeight.w600,
