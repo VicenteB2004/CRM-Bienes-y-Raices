@@ -161,8 +161,69 @@ public class AuthenticationTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateUser_WithoutToken_ReturnsUnauthorized()
+    {
+        var response = await _factory.CreateClient().PostAsJsonAsync(
+            "/api/users",
+            CreateUserRequest());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("password", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("secret", body, StringComparison.OrdinalIgnoreCase);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Users.AnyAsync(u => u.Email == "anonimo.crear@example.com"));
+    }
+
+    [Fact]
+    public async Task CreateUser_WithInvalidToken_ReturnsUnauthorized()
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "token-invalido");
+
+        var response = await client.PostAsJsonAsync("/api/users", CreateUserRequest());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Users.AnyAsync(u => u.Email == "anonimo.crear@example.com"));
+    }
+
+    [Fact]
+    public async Task CreateUser_WithValidToken_CreatesUser()
+    {
+        await SeedUserAsync("creador.usuarios@example.com", "Password123!", role: UserRole.Ceo);
+        var token = await LoginAndGetTokenAsync("creador.usuarios@example.com", "Password123!");
+
+        var request = new CreateUserRequest
+        {
+            FirstName = "Nuevo",
+            LastName = "Usuario",
+            Email = "creado.con.token@example.com",
+            Password = "Password123!",
+            Role = UserRole.Advisor,
+        };
+
+        var response = await PostUserAsync(request, token);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.True(await context.Users.AnyAsync(u => u.Email == request.Email));
+    }
+
+    [Fact]
     public async Task CreateUser_WithRole_PersistsRole()
     {
+        await SeedUserAsync("creador.roles@example.com", "Password123!", role: UserRole.Ceo);
+        var token = await LoginAndGetTokenAsync("creador.roles@example.com", "Password123!");
+
         var request = new CreateUserRequest
         {
             FirstName = "Rol",
@@ -172,7 +233,7 @@ public class AuthenticationTests : IDisposable
             Role = UserRole.Subadmin,
         };
 
-        var response = await _factory.CreateClient().PostAsJsonAsync("/api/users", request);
+        var response = await PostUserAsync(request, token);
 
         response.EnsureSuccessStatusCode();
 
@@ -181,6 +242,322 @@ public class AuthenticationTests : IDisposable
         var user = await context.Users.SingleAsync(u => u.Email == request.Email);
 
         Assert.Equal(UserRole.Subadmin, user.Role);
+    }
+
+    [Theory]
+    [InlineData(UserRole.Admin)]
+    [InlineData(UserRole.Subadmin)]
+    [InlineData(UserRole.FranchiseLeader)]
+    [InlineData(UserRole.Advisor)]
+    public async Task CreateUser_WithNonCeoRole_ReturnsForbidden(UserRole callerRole)
+    {
+        await SeedUserAsync("creador.no.ceo@example.com", "Password123!", role: callerRole);
+        var token = await LoginAndGetTokenAsync("creador.no.ceo@example.com", "Password123!");
+
+        var request = new CreateUserRequest
+        {
+            FirstName = "Intento",
+            LastName = "NoAutorizado",
+            Email = "intento.no.autorizado@example.com",
+            Password = "Password123!",
+            Role = UserRole.Advisor,
+        };
+
+        var response = await PostUserAsync(request, token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateUser_WithNonCeoRole_DoesNotCreateUser()
+    {
+        await SeedUserAsync("creador.no.ceo@example.com", "Password123!", role: UserRole.Admin);
+        var token = await LoginAndGetTokenAsync("creador.no.ceo@example.com", "Password123!");
+
+        var request = new CreateUserRequest
+        {
+            FirstName = "Intento",
+            LastName = "NoAutorizado",
+            Email = "intento.no.autorizado@example.com",
+            Password = "Password123!",
+            Role = UserRole.Advisor,
+        };
+
+        var response = await PostUserAsync(request, token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Users.AnyAsync(u => u.Email == request.Email));
+    }
+
+    [Fact]
+    public async Task CreateUser_WithNonCeoRole_SendingCeoRole_DoesNotAssignCeoRole()
+    {
+        await SeedUserAsync("creador.no.ceo@example.com", "Password123!", role: UserRole.Admin);
+        var token = await LoginAndGetTokenAsync("creador.no.ceo@example.com", "Password123!");
+
+        var request = new CreateUserRequest
+        {
+            FirstName = "Autoasignacion",
+            LastName = "Ceo",
+            Email = "autoasignacion.ceo@example.com",
+            Password = "Password123!",
+            Role = UserRole.Ceo,
+        };
+
+        var response = await PostUserAsync(request, token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Users.AnyAsync(u => u.Email == request.Email));
+        Assert.False(await context.Users.AnyAsync(u => u.Role == UserRole.Ceo));
+    }
+
+    [Fact]
+    public async Task CreateUser_WithoutCeoConfigured_ReturnsForbidden()
+    {
+        await SeedUserAsync("admin.sin.ceo@example.com", "Password123!", role: UserRole.Admin);
+        var token = await LoginAndGetTokenAsync("admin.sin.ceo@example.com", "Password123!");
+
+        var request = new CreateUserRequest
+        {
+            FirstName = "Antes",
+            LastName = "DeConfigurar",
+            Email = "antes.de.configurar@example.com",
+            Password = "Password123!",
+            Role = UserRole.Advisor,
+        };
+
+        var response = await PostUserAsync(request, token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await context.Users.AnyAsync(u => u.Email == request.Email));
+    }
+
+    [Fact]
+    public async Task CreateUser_WithInactiveCeo_ReturnsForbidden()
+    {
+        await SeedUserAsync("ceo.inactivo@example.com", "Password123!", role: UserRole.Ceo);
+        var token = await LoginAndGetTokenAsync("ceo.inactivo@example.com", "Password123!");
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+            var ceo = await context.Users.SingleAsync(u => u.Email == "ceo.inactivo@example.com");
+            ceo.IsActive = false;
+            await context.SaveChangesAsync();
+        }
+
+        var request = new CreateUserRequest
+        {
+            FirstName = "Con",
+            LastName = "CeoInactivo",
+            Email = "con.ceo.inactivo@example.com",
+            Password = "Password123!",
+            Role = UserRole.Advisor,
+        };
+
+        var response = await PostUserAsync(request, token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+        using var scopeAfter = _factory.Services.CreateScope();
+        var contextAfter = scopeAfter.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await contextAfter.Users.AnyAsync(u => u.Email == request.Email));
+    }
+
+    [Fact]
+    public async Task CreateUser_WithInactiveCeo_AndAnotherActiveCeo_ReturnsForbidden()
+    {
+        await SeedUserAsync("ceo.activo.testigo@example.com", "Password123!", role: UserRole.Ceo);
+        await SeedUserAsync("ceo.inactivo.testigo@example.com", "Password123!", role: UserRole.Ceo);
+        var token = await LoginAndGetTokenAsync("ceo.inactivo.testigo@example.com", "Password123!");
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+            var inactiveCeo = await context.Users.SingleAsync(u => u.Email == "ceo.inactivo.testigo@example.com");
+            inactiveCeo.IsActive = false;
+            await context.SaveChangesAsync();
+        }
+
+        var request = new CreateUserRequest
+        {
+            FirstName = "Con",
+            LastName = "CeoInactivoYOtroActivo",
+            Email = "con.ceo.inactivo.y.otro.activo@example.com",
+            Password = "Password123!",
+            Role = UserRole.Advisor,
+        };
+
+        var response = await PostUserAsync(request, token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+        using var scopeAfter = _factory.Services.CreateScope();
+        var contextAfter = scopeAfter.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await contextAfter.Users.AnyAsync(u => u.Email == request.Email));
+    }
+
+    [Fact]
+    public async Task CreateUser_WithCeoToken_AfterCeoRemoved_ReturnsForbidden()
+    {
+        await SeedUserAsync("ceo.retirado@example.com", "Password123!", role: UserRole.Ceo);
+        var token = await LoginAndGetTokenAsync("ceo.retirado@example.com", "Password123!");
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+            var ceo = await context.Users.SingleAsync(u => u.Email == "ceo.retirado@example.com");
+            context.Users.Remove(ceo);
+            await context.SaveChangesAsync();
+        }
+
+        var request = new CreateUserRequest
+        {
+            FirstName = "Despues",
+            LastName = "DeRetirarCeo",
+            Email = "despues.de.retirar.ceo@example.com",
+            Password = "Password123!",
+            Role = UserRole.Advisor,
+        };
+
+        var response = await PostUserAsync(request, token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+        using var scopeAfter = _factory.Services.CreateScope();
+        var contextAfter = scopeAfter.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.False(await contextAfter.Users.AnyAsync(u => u.Email == request.Email));
+    }
+
+    [Fact]
+    public async Task CreateUser_ByCeo_CreatingAdvisor_ReturnsCreated()
+    {
+        await SeedUserAsync("ceo.creador@example.com", "Password123!", role: UserRole.Ceo);
+        var token = await LoginAndGetTokenAsync("ceo.creador@example.com", "Password123!");
+
+        var request = new CreateUserRequest
+        {
+            FirstName = "Creado",
+            LastName = "PorCeo",
+            Email = "creado.por.ceo@example.com",
+            Password = "Password123!",
+            Role = UserRole.Advisor,
+        };
+
+        var response = await PostUserAsync(request, token);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        Assert.True(await context.Users.AnyAsync(u => u.Email == request.Email));
+    }
+
+    [Fact]
+    public async Task CreateUser_ByCeo_CreatingAdvisor_DoesNotAlterExistingUsers()
+    {
+        await SeedUserAsync("ceo.intacto@example.com", "Password123!", role: UserRole.Ceo);
+        await SeedUserAsync("asesor.intacto@example.com", "Password123!", role: UserRole.Advisor);
+        var token = await LoginAndGetTokenAsync("ceo.intacto@example.com", "Password123!");
+
+        var request = new CreateUserRequest
+        {
+            FirstName = "Nuevo",
+            LastName = "Asesor",
+            Email = "nuevo.asesor@example.com",
+            Password = "Password123!",
+            Role = UserRole.Advisor,
+        };
+
+        var response = await PostUserAsync(request, token);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        var advisor = await context.Users.SingleAsync(u => u.Email == "asesor.intacto@example.com");
+        Assert.Equal(UserRole.Advisor, advisor.Role);
+    }
+
+    [Fact]
+    public async Task CreateUser_ByCeo_CreatingCeo_ReturnsCreated()
+    {
+        await SeedUserAsync("ceo.delegante@example.com", "Password123!", role: UserRole.Ceo);
+        var token = await LoginAndGetTokenAsync("ceo.delegante@example.com", "Password123!");
+
+        var request = new CreateUserRequest
+        {
+            FirstName = "Segundo",
+            LastName = "Ceo",
+            Email = "segundo.ceo@example.com",
+            Password = "Password123!",
+            Role = UserRole.Ceo,
+        };
+
+        var response = await PostUserAsync(request, token);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TraviDbContext>();
+        var user = await context.Users.SingleAsync(u => u.Email == request.Email);
+        Assert.Equal(UserRole.Ceo, user.Role);
+    }
+
+    [Fact]
+    public async Task Users_UpdateEndpoint_DoesNotExist()
+    {
+        var client = _factory.CreateClient();
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/users/{Guid.NewGuid()}",
+            new { role = UserRole.Ceo });
+
+        Assert.True(
+            response.StatusCode == HttpStatusCode.NotFound ||
+            response.StatusCode == HttpStatusCode.MethodNotAllowed);
+    }
+
+    [Fact]
+    public async Task GetUsers_WithNonCeoToken_ReturnsOk()
+    {
+        await SeedUserAsync("asesor.listado@example.com", "Password123!", role: UserRole.Advisor);
+        var token = await LoginAndGetTokenAsync("asesor.listado@example.com", "Password123!");
+
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var response = await client.GetAsync("/api/users");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    private static CreateUserRequest CreateUserRequest() => new()
+    {
+        FirstName = "Anonimo",
+        LastName = "Crear",
+        Email = "anonimo.crear@example.com",
+        Password = "Password123!",
+        Role = UserRole.Advisor,
+    };
+
+    private async Task<HttpResponseMessage> PostUserAsync(CreateUserRequest request, string token)
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        return await client.PostAsJsonAsync("/api/users", request);
     }
 
     [Fact]

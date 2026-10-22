@@ -3,6 +3,7 @@ using Travi.Application.DTOs.Auth;
 using Travi.Application.DTOs.Users;
 using Travi.Application.Interfaces;
 using Travi.Domain.Entities;
+using Travi.Domain.Enums;
 using Travi.Infrastructure.Data;
 using Travi.Infrastructure.Security;
 
@@ -26,8 +27,23 @@ public class UserService : IUserService
             .Select(user => $"{user.FirstName} {user.LastName}")
             .ToListAsync();
     }
-    public async Task<Guid> CreateUserAsync(CreateUserRequest request)
+    public async Task<CreateUserResult> CreateUserAsync(CreateUserRequest request, Guid requesterId)
     {
+        if (!await IsCeoConfiguredAsync())
+        {
+            return new CreateUserResult { CeoNotConfigured = true };
+        }
+
+        if (!await IsActiveCeoAvailableAsync())
+        {
+            return new CreateUserResult { CeoInactive = true };
+        }
+
+        if (!await IsActiveCeoRequesterAsync(requesterId))
+        {
+            return new CreateUserResult { RequesterNotAuthorized = true };
+        }
+
         var user = new User
         {
             Id = Guid.NewGuid(),
@@ -41,7 +57,44 @@ public class UserService : IUserService
             request.Password);
         _context.Users.Add(user);
         await _context.SaveChangesAsync();
-        return user.Id;
+        return new CreateUserResult { UserId = user.Id };
+    }
+
+    /// <summary>
+    /// La configuración inicial del CEO está completa cuando existe al menos
+    /// una cuenta con rol <see cref="UserRole.Ceo"/> persistida. Una cuenta
+    /// CEO inactiva sigue contando como configuración completa.
+    /// </summary>
+    private async Task<bool> IsCeoConfiguredAsync()
+    {
+        return await _context.Users
+            .AnyAsync(user => user.Role == UserRole.Ceo);
+    }
+
+    /// <summary>
+    /// La creación de usuarios requiere un CEO activo. Si la única cuenta CEO
+    /// está inactiva, la creación permanece bloqueada hasta que vuelva a
+    /// estar activa.
+    /// </summary>
+    private async Task<bool> IsActiveCeoAvailableAsync()
+    {
+        return await _context.Users
+            .AnyAsync(user => user.Role == UserRole.Ceo && user.IsActive);
+    }
+
+    /// <summary>
+    /// Comprueba el estado actual del solicitante en la base de datos. Solo
+    /// una cuenta con rol <c>Ceo</c> y activa puede crear usuarios. No basta
+    /// con que exista otro CEO activo: un CEO desactivado que conserve un
+    /// token emitido antes de su desactivación queda bloqueado.
+    /// </summary>
+    private async Task<bool> IsActiveCeoRequesterAsync(Guid requesterId)
+    {
+        return await _context.Users
+            .AnyAsync(user =>
+                user.Id == requesterId &&
+                user.Role == UserRole.Ceo &&
+                user.IsActive);
     }
 
 

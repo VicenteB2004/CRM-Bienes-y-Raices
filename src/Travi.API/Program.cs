@@ -5,11 +5,18 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Travi.Application.Interfaces;
+using Travi.API.Bootstrap;
 using Travi.API.Json;
 using Travi.Domain.Enums;
 using Travi.Infrastructure.Data;
 using Travi.Infrastructure.Security;
 using Travi.Infrastructure.Services;
+
+if (CeoBootstrapCommand.IsRequested(args))
+{
+    var exitCode = await new CeoBootstrapCommand().RunAsync(args);
+    Environment.Exit(exitCode);
+}
 
 var builder = WebApplication.CreateBuilder(args);
 
